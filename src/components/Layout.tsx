@@ -107,7 +107,7 @@ export default function Layout() {
           </div>
           {isSample
             ? mode === 'cloud'
-              ? 'No activities imported yet. Garmin sync arrives in Phase 3.'
+              ? 'No activities imported yet. Press Sync to import your Garmin history.'
               : 'Local demo mode: Supabase is not configured.'
             : timeAgo(sync.lastSyncAt)}
           {mode === 'cloud' && (
@@ -139,8 +139,9 @@ export default function Layout() {
             </button>
           </div>
         )}
-        {sync.status !== 'idle' && sync.message && (
-          <div className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-line bg-panel text-ink-2'}`} role="status">
+        {sync.message && (sync.status !== 'idle' || /failed/i.test(sync.message)) && (
+          <div className={`mx-4 mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' || /failed/i.test(sync.message) ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-line bg-panel text-ink-2'}`} role="status">
+            {sync.status === 'syncing' && <RefreshCw size={13} className="shrink-0 animate-spin" aria-hidden />}
             {sync.message}
           </div>
         )}

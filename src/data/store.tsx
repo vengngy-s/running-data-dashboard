@@ -21,6 +21,13 @@ export interface SyncInfo {
   importedCount: number
 }
 
+export interface GarminStatus {
+  connected: boolean
+  historyDone: boolean
+  totalImported: number
+  lastSuccessAt: string | null
+}
+
 export interface Profile {
   email: string | null
   displayName: string | null
@@ -43,6 +50,7 @@ interface AppData {
   getStream: (id: string) => Promise<StreamPoint[] | null>
   getActivity: (id: string) => Activity | undefined
   sync: SyncInfo
+  garmin: GarminStatus | null
   runSync: () => Promise<void>
   reload: () => void
 }
@@ -112,6 +120,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     cloud ? { lastSyncAt: null, status: 'idle', message: null, importedCount: 0 } : load<SyncInfo>(LS_SYNC, { lastSyncAt: null, status: 'idle', message: null, importedCount: 0 }),
   )
   const [nonce, setNonce] = useState(0)
+  const [garmin, setGarmin] = useState<GarminStatus | null>(null)
 
   useEffect(() => {
     let live = true
@@ -121,7 +130,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       try {
         if (cloud) {
           const sb = supabase!
-          const [p, g, acts, last] = await Promise.all([db.fetchProfile(sb, user!.id), db.fetchGoals(sb), db.fetchActivities(sb), db.fetchLastSync(sb)])
+          const [p, g, acts, last, st] = await Promise.all([db.fetchProfile(sb, user!.id), db.fetchGoals(sb), db.fetchActivities(sb), db.fetchLastSync(sb), db.fetchSyncState(sb)])
           if (!live) return
           if (p) {
             setSettings(db.profileToSettings(p))
@@ -129,7 +138,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           }
           setGoals(g)
           setActivities(acts)
-          if (last) setSync({ lastSyncAt: last.sync_date, status: 'idle', message: null, importedCount: last.imported_count })
+          if (last)
+            setSync((cur) => (cur.status !== 'idle' ? cur : { lastSyncAt: last.sync_date, status: 'idle', message: last.sync_status === 'error' ? `Last sync failed: ${last.error_message ?? 'unknown error'}` : null, importedCount: last.imported_count }))
+          setGarmin(st ? { connected: true, historyDone: st.backfill_done, totalImported: st.total_imported, lastSuccessAt: st.last_success_at } : { connected: false, historyDone: false, totalImported: 0, lastSuccessAt: null })
           // Nothing imported yet: show the sample dataset (labelled) until Garmin sync is connected.
           setSample(acts.length ? null : buildSampleDataset())
         } else {
@@ -215,18 +226,45 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const runSync = useCallback(async () => {
-    setSync((s) => ({ ...s, status: 'syncing', message: null }))
-    await new Promise((r) => setTimeout(r, 900))
-    // Phase 3 replaces this with the Supabase Edge Function that calls the
-    // Garmin Personal API and records the result in rdd_sync_history.
-    const next: SyncInfo = {
-      lastSyncAt: new Date().toISOString(),
-      status: 'success',
-      message: 'Garmin sync is not connected yet (Phase 3), so no new activities were imported.',
-      importedCount: 0,
+    if (!cloud) {
+      setSync((s) => ({ ...s, status: 'syncing', message: null }))
+      await new Promise((r) => setTimeout(r, 600))
+      const next: SyncInfo = {
+        lastSyncAt: new Date().toISOString(),
+        status: 'success',
+        message: 'Local demo mode: sign-in and Garmin sync need Supabase to be configured.',
+        importedCount: 0,
+      }
+      save(LS_SYNC, next)
+      setSync(next)
+      return
     }
-    if (!cloud) save(LS_SYNC, next)
-    setSync(next)
+    // Cloud: call the Edge Function batch by batch until the import is complete.
+    setSync((s) => ({ ...s, status: 'syncing', message: 'Connecting to Garmin…' }))
+    let imported = 0
+    let skippedFiles = 0
+    try {
+      for (let round = 0; round < 500; round++) {
+        const r = await db.callGarminSync(supabase!)
+        imported += r.imported
+        skippedFiles += r.summaryOnly
+        if (r.done) break
+        setSync((s) => ({ ...s, status: 'syncing', message: `Importing your Garmin history… ${r.totalImported.toLocaleString()} activities so far. You can keep using the app.` }))
+      }
+      setSync({
+        lastSyncAt: new Date().toISOString(),
+        status: 'success',
+        message: imported
+          ? `Imported ${imported.toLocaleString()} new ${imported === 1 ? 'activity' : 'activities'} from Garmin.${skippedFiles ? ` ${skippedFiles} run file(s) couldn't be read, so their PRs are estimated.` : ''}`
+          : 'Everything is up to date.',
+        importedCount: imported,
+      })
+      if (imported) setNonce((n) => n + 1) // reload activities
+      else db.fetchSyncState(supabase!).then((st) => st && setGarmin({ connected: true, historyDone: st.backfill_done, totalImported: st.total_imported, lastSuccessAt: st.last_success_at }))
+    } catch (e) {
+      setSync((s) => ({ ...s, status: 'error', message: `Sync failed: ${errMsg(e)}${imported ? ` (${imported} activities were imported before the error; sync again to continue.)` : ''}` }))
+      if (imported) setNonce((n) => n + 1)
+    }
   }, [cloud])
 
   const isSample = !!sample
@@ -262,6 +300,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     getStream,
     getActivity: (id) => byId.get(id),
     sync,
+    garmin,
     runSync,
     reload: () => setNonce((n) => n + 1),
   }

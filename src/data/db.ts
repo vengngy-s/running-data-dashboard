@@ -3,6 +3,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Activity, ActivityType, BestEffort, Goal, GoalType, Lap, PrDistanceKey, Settings, StreamPoint } from '../lib/types'
+import { pointsToStream, type StoredPoints } from '../../supabase/functions/_shared/streams.ts'
+export { dedupeKey, pointsToStream, streamToPoints, type StoredPoints } from '../../supabase/functions/_shared/streams.ts'
 
 export interface ProfileRow {
   id: string
@@ -64,11 +66,6 @@ export function rowToActivity(r: ActivityRow): Activity {
   }
 }
 
-/** Duplicate key used when there is no Garmin activity id: start minute + distance to 10 m. */
-export function dedupeKey(startTime: string, distanceMeters: number) {
-  return `${new Date(startTime).toISOString().slice(0, 16)}|${Math.round(distanceMeters / 10)}`
-}
-
 const PAGE = 1000 // Supabase returns at most 1000 rows per request
 
 export async function fetchActivities(sb: SupabaseClient): Promise<Activity[]> {
@@ -86,34 +83,6 @@ export async function fetchActivities(sb: SupabaseClient): Promise<Activity[]> {
     if (!data || data.length < PAGE) break
   }
   return out
-}
-
-/** Thinned stream stored column-wise: { t:[], d:[], lat:[], … } */
-export interface StoredPoints {
-  t: number[]
-  d: number[]
-  lat?: (number | null)[]
-  lng?: (number | null)[]
-  hr?: (number | null)[]
-  ele?: (number | null)[]
-  cad?: (number | null)[]
-}
-
-export function pointsToStream(p: StoredPoints): StreamPoint[] {
-  return p.t.map((t, i) => ({
-    t,
-    d: p.d[i],
-    lat: p.lat?.[i] ?? null,
-    lng: p.lng?.[i] ?? null,
-    hr: p.hr?.[i] ?? null,
-    ele: p.ele?.[i] ?? null,
-    cad: p.cad?.[i] ?? null,
-  }))
-}
-
-export function streamToPoints(s: StreamPoint[]): StoredPoints {
-  const col = <K extends keyof StreamPoint>(k: K) => (s.some((p) => p[k] != null) ? s.map((p) => p[k] as number | null) : undefined)
-  return { t: s.map((p) => p.t), d: s.map((p) => p.d), lat: col('lat'), lng: col('lng'), hr: col('hr'), ele: col('ele'), cad: col('cad') }
 }
 
 export async function fetchStream(sb: SupabaseClient, activityId: string): Promise<StreamPoint[] | null> {
@@ -174,4 +143,49 @@ export async function fetchLastSync(sb: SupabaseClient) {
   const { data, error } = await sb.from('rdd_sync_history').select('sync_status,sync_date,imported_count,error_message').order('sync_date', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   return data as { sync_status: string; sync_date: string; imported_count: number; error_message: string | null } | null
+}
+
+// ---------- Garmin sync ----------
+
+export interface SyncStateRow {
+  backfill_done: boolean
+  total_imported: number
+  last_success_at: string | null
+}
+
+export async function fetchSyncState(sb: SupabaseClient): Promise<SyncStateRow | null> {
+  const { data, error } = await sb.from('rdd_sync_state').select('backfill_done,total_imported,last_success_at').maybeSingle()
+  if (error) return null // table not created yet (Phase 3 SQL not run)
+  return data as SyncStateRow | null
+}
+
+export interface SyncCallResult {
+  imported: number
+  skipped: number
+  summaryOnly: number
+  done: boolean
+  backfillDone: boolean
+  totalImported: number
+  message: string
+}
+
+/** One batch of the Garmin sync Edge Function. Throws with a readable message. */
+export async function callGarminSync(sb: SupabaseClient): Promise<SyncCallResult> {
+  const { data, error } = await sb.functions.invoke('rdd-garmin-sync', { body: { source: 'app' } })
+  if (error) {
+    let msg = error.message
+    const ctx = (error as { context?: Response }).context
+    if (ctx && typeof ctx.json === 'function') {
+      try {
+        const body = await ctx.json()
+        if (body?.error) msg = body.error
+      } catch {
+        /* not JSON */
+      }
+    }
+    if (/failed to send|fetch|not found|404/i.test(msg) && !/Garmin/.test(msg))
+      msg = 'The Garmin sync function is not reachable. Has it been deployed? (see README → Garmin sync)'
+    throw new Error(msg)
+  }
+  return data as SyncCallResult
 }

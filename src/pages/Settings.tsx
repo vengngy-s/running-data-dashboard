@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { FileUp, Link2, RefreshCw } from 'lucide-react'
+import { FileUp, RefreshCw } from 'lucide-react'
 import { useAppData } from '../data/store'
 import { Badge, Card, PageHeader } from '../components/ui'
 import { ACTIVITY_TYPE_LABEL, RUNNING_TYPES, type ActivityType } from '../lib/types'
@@ -7,7 +7,7 @@ import { ACTIVITY_TYPE_LABEL, RUNNING_TYPES, type ActivityType } from '../lib/ty
 const ALL_TYPES = Object.keys(ACTIVITY_TYPE_LABEL) as ActivityType[]
 
 export default function SettingsPage() {
-  const { settings, updateSettings, sync, runSync, allActivities, mode } = useAppData()
+  const { settings, updateSettings, sync, runSync, allActivities, mode, garmin } = useAppData()
   const zones = useMemo(() => {
     let list: string[] = []
     try {
@@ -55,20 +55,36 @@ export default function SettingsPage() {
         <Card
           title="Garmin Connect"
           subtitle="Garmin Connect Personal API (your own data, read-only)"
-          action={<Badge tone="warn">Not connected</Badge>}
+          action={<Badge tone={garmin?.connected ? 'good' : 'warn'}>{mode !== 'cloud' ? 'Needs sign-in' : garmin?.connected ? 'Connected' : 'Not synced yet'}</Badge>}
         >
-          <p className="text-sm text-ink-2">
-            Coming in Phase 3. You'll create a Personal API key in Garmin Connect on the web (Settings → Personal API Key). The key is stored only in Supabase Edge Function secrets, never in this app's code or the GitHub repo.
-          </p>
+          {mode !== 'cloud' ? (
+            <p className="text-sm text-ink-2">Garmin sync works when the app is connected to Supabase and you're signed in.</p>
+          ) : (
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-xs text-ink-3">Last successful sync</dt>
+                <dd>{garmin?.lastSuccessAt ? new Date(garmin.lastSuccessAt).toLocaleString() : 'never'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-3">History import</dt>
+                <dd>{garmin?.historyDone ? 'Complete' : garmin?.connected ? 'In progress: press Sync to continue' : 'Not started'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-3">Activities imported</dt>
+                <dd className="tabular">{(garmin?.totalImported ?? 0).toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-3">Automatic sync</dt>
+                <dd>Daily at 06:15 (Phnom Penh)</dd>
+              </div>
+            </dl>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button className="btn" disabled>
-              <Link2 size={15} /> Connect Garmin
+            <button className="btn btn-primary" onClick={runSync} disabled={sync.status === 'syncing'}>
+              <RefreshCw size={15} className={sync.status === 'syncing' ? 'animate-spin' : ''} /> {sync.status === 'syncing' ? 'Syncing…' : 'Sync now'}
             </button>
-            <button className="btn" onClick={runSync} disabled={sync.status === 'syncing'}>
-              <RefreshCw size={15} className={sync.status === 'syncing' ? 'animate-spin' : ''} /> Sync now
-            </button>
-            <span className="text-xs text-ink-3">Last sync: {sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString() : 'never'}</span>
           </div>
+          <p className="mt-3 text-xs text-ink-3">The Garmin key is stored only in Supabase Edge Function secrets, never in this app or the GitHub repo.</p>
         </Card>
 
         <Card title="Import files" subtitle=".FIT, .GPX, .TCX and Garmin CSV exports">

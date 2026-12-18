@@ -4,7 +4,7 @@ A personal running analytics web app: distance by week, month, quarter and year,
 
 Built with React + TypeScript + Vite + Tailwind CSS + Recharts and hosted for free on GitHub Pages. Phase 2 adds Supabase and Phase 3 adds Garmin Connect sync.
 
-> **Status: Phase 2 complete.** Sign-in, your profile, goals and settings are stored in Supabase (shared with the RunLedger project, owner-only). Until Garmin sync (Phase 3) imports your activities, the dashboard shows clearly labelled sample data: two years of runs in Phnom Penh that go through the same import pipeline real Garmin and FIT data will use.
+> **Status: Phase 3 complete.** Sign-in, profile, goals and settings are stored in Supabase (shared with the RunLedger project, owner-only), and activities sync from Garmin Connect: on demand with the Sync button and automatically every morning. Until the first sync, the dashboard shows clearly labelled sample data.
 
 ## Features (Phase 1)
 
@@ -47,6 +47,25 @@ Without step 4 the site keeps working in local demo mode (sample data, no sign-i
 
 **Access rules:** the database only accepts the user listed in `rdd_owner`. Any other RunLedger account that signs in sees a "No access" screen and can't read or write anything (enforced by Row Level Security, not just the UI). There is no sign-up page. Changing your password here also changes it for RunLedger, because both apps use the same account.
 
+## Garmin sync (Phase 3, one-time)
+
+The sync runs in a Supabase Edge Function (`supabase/functions/rdd-garmin-sync`) that uses the **Garmin Connect Personal API** with your own key. For every new run it downloads the original FIT file, finds exact-distance PRs from the full 1-second data, keeps laps and a thinned track (~1 point / 5 s), and skips anything already imported. Walks, rides and swims are stored as summaries. The first sync imports your whole history in batches (about 12 runs per call, to stay within the Edge Function limits); the app keeps calling until it's done.
+
+1. **Database.** Supabase → SQL Editor → run `supabase/migrations/002_garmin_sync.sql`.
+2. **Garmin key.** In Garmin Connect on the web: Settings → Personal API Key → Create Key. Copy it straight into **Supabase → Edge Functions → Secrets** as `GARMIN_PERSONAL_API_KEY`. Never put it in GitHub, a file, or a chat.
+3. **Deploy the function** from your laptop (Node.js needed, no Docker):
+   ```powershell
+   cd "D:\Running Project\running-data-dashboard"
+   git pull
+   npx supabase login
+   npx supabase functions deploy rdd-garmin-sync --remote=<your-project-ref> --use-api --no-verify-jwt
+   ```
+   `--no-verify-jwt` is intentional: the function checks the caller itself (your signed-in session, or the daily job's secret).
+4. **First sync.** Open the app → **Sync**. Keep the tab open while the history imports; the banner shows progress. If it stops (network, closed tab), press Sync again and it continues where it left off.
+5. **Daily sync.** Run `supabase/setup_daily_sync.sql` in the SQL Editor. It schedules the sync for 06:15 Phnom Penh time and prints a secret; add it in **Edge Functions → Secrets** as `RDD_CRON_SECRET`.
+
+Redeploy the function (step 3) whenever `supabase/functions/` changes. Function logs: Supabase → Edge Functions → rdd-garmin-sync → Logs.
+
 ## Deploy to GitHub Pages
 
 1. Push this project to a GitHub repository, for example `running-data-dashboard`.
@@ -77,7 +96,9 @@ After the PR scan, only a thinned copy of each run (about one point every 5 s) i
 
 ```
 src/
-  lib/            pure logic (tested): dates, formatting, processing (PRs, laps, thinning), stats, insights, goals
+  lib/            pure logic (tested): dates, formatting, stats, insights, goals
+supabase/functions/_shared/   code shared by the app and the Edge Function: types, processing (PRs, laps, thinning), FIT parsing, Garmin client, sync
+supabase/functions/rdd-garmin-sync/   the Garmin sync Edge Function
   data/sample.ts  deterministic sample generator that runs the real import pipeline
   data/store.tsx  data provider: pages only use useAppData(), so Phase 2 swaps the source without touching pages
   components/     layout (sidebar, top bar, mobile bottom nav), cards, charts helpers, map
@@ -91,7 +112,7 @@ src/
 |---|---|
 | 1 ✅ | Full dashboard UI and analytics on sample data |
 | 2 ✅ | Supabase: database, auth (sign-in for you only), profile, goals and settings stored server-side, Row Level Security |
-| 3 | Garmin Connect **Personal API**: you create a key in Garmin Connect (Settings → Personal API Key). A Supabase Edge Function stores it as a secret, exchanges it for tokens and pulls activities. Includes manual sync, last-sync time, duplicate prevention and clear errors |
+| 3 ✅ | Garmin Connect **Personal API**: you create a key in Garmin Connect (Settings → Personal API Key). A Supabase Edge Function stores it as a secret, exchanges it for tokens and pulls activities. Includes manual sync, last-sync time, duplicate prevention and clear errors |
 | 4 | File import: .FIT, .GPX, .TCX and Garmin CSV, through the same import pipeline |
 | 5 | Analytics refinements on real data |
 | 6 | PWA: manifest, service worker, install on Android and iOS, offline viewing of loaded data |
@@ -109,6 +130,8 @@ src/
 | `rdd_laps` | auto-laps |
 | `rdd_goals` | goal type and target |
 | `rdd_sync_history` | each sync: status, time, imported/skipped counts, error |
+| `rdd_sync_state` | history-import progress and the time the last complete sync reached |
+| `rdd_garmin_auth` | cached Garmin access token (24 h); no policies, readable only by the Edge Function |
 | `rdd_personal_records` (view) | current record per distance, verified preferred over estimated |
 
 Row Level Security is on for every table: `user_id = auth.uid()` **and** the user is the owner. Anonymous visitors have no access at all.
