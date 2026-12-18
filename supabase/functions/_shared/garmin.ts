@@ -55,6 +55,8 @@ function explain(status: number, body: string, what: string) {
   if (status === 401 || status === 403)
     return `${what}: Garmin refused the request (${status}). The Personal API key may be wrong, expired or deleted. Create a new key and update GARMIN_PERSONAL_API_KEY.`
   if (status === 429) return `${what}: Garmin is rate-limiting requests (429). Try again later.`
+  if (status >= 500)
+    return `${what}: Garmin had a server error (${status})${body ? `: ${body.slice(0, 200)}` : ''}. If this keeps happening, the API key may be invalid: create a new one and update GARMIN_PERSONAL_API_KEY.`
   return `${what}: Garmin returned ${status}${body ? `: ${body.slice(0, 200)}` : ''}`
 }
 
@@ -64,10 +66,27 @@ export interface GarminApi {
   download(token: string, activityId: string): Promise<Uint8Array>
 }
 
+const USER_AGENT = 'running-data-dashboard/1.0 (personal use)'
+
+/** Retries once after a short pause when Garmin answers 5xx (temporary server errors). */
+async function withRetry(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  const res = await fetchImpl(url, init)
+  if (res.status < 500) return res
+  await res.body?.cancel()
+  await new Promise((r) => setTimeout(r, 1500))
+  return fetchImpl(url, init)
+}
+
 export function garminApi(apiKey: string, fetchImpl: typeof fetch = fetch, baseUrl = GARMIN_BASE_URL): GarminApi {
+  // Keys copied from a web page can pick up invisible characters; keep only the key itself.
+  const key = apiKey.replace(/[\s\u200B-\u200D\uFEFF]+/g, '').replace(/^["']|["']$/g, '')
   return {
     async getToken() {
-      const res = await fetchImpl(baseUrl + TOKEN_PATH, { method: 'POST', headers: { Accept: '*/*', Authorization: `ApiKey ${apiKey}` } })
+      const res = await withRetry(fetchImpl, baseUrl + TOKEN_PATH, {
+        method: 'POST',
+        headers: { Accept: '*/*', Authorization: `ApiKey ${key}`, 'User-Agent': USER_AGENT, 'Content-Length': '0' },
+        body: '',
+      })
       const text = (await res.text()).trim()
       if (!res.ok) throw new GarminError(explain(res.status, text, 'Getting a Garmin access token'), res.status)
       // The token endpoint returns the bearer token as plain text (sometimes JSON-wrapped).
@@ -81,15 +100,15 @@ export function garminApi(apiKey: string, fetchImpl: typeof fetch = fetch, baseU
     },
     async search(token, start, limit) {
       const url = `${baseUrl}/activitylist-service/activities/search/activities?start=${start}&limit=${limit}`
-      const res = await fetchImpl(url, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } })
+      const res = await withRetry(fetchImpl, url, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT } })
       if (!res.ok) throw new GarminError(explain(res.status, await res.text(), 'Listing activities'), res.status)
       const body = await res.json()
       return Array.isArray(body) ? body : (body?.activityList ?? body?.activities ?? [])
     },
     async download(token, activityId) {
       if (!/^\d+$/.test(activityId)) throw new GarminError(`Invalid activity id ${activityId}`, 400)
-      const res = await fetchImpl(`${baseUrl}/download-service/files/activity/${activityId}`, {
-        headers: { Accept: 'application/zip, application/x-zip-compressed, application/octet-stream', Authorization: `Bearer ${token}` },
+      const res = await withRetry(fetchImpl, `${baseUrl}/download-service/files/activity/${activityId}`, {
+        headers: { Accept: 'application/zip, application/x-zip-compressed, application/octet-stream', Authorization: `Bearer ${token}`, 'User-Agent': USER_AGENT },
       })
       if (!res.ok) throw new GarminError(explain(res.status, await res.text(), `Downloading activity ${activityId}`), res.status)
       const buf = new Uint8Array(await res.arrayBuffer())
