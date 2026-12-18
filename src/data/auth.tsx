@@ -72,6 +72,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await supabase?.auth.signOut()
       setRecovery(false)
+      // Remove saved copies of your data from this device.
+      try {
+        await caches.delete('rdd-api')
+      } catch {
+        /* Cache Storage unavailable */
+      }
     },
     sendReset: async (email) => {
       const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl('reset-password') })

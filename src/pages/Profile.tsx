@@ -5,6 +5,7 @@ import { useAuth } from '../data/auth'
 import { Badge, Card, PageHeader } from '../components/ui'
 import { fmtKm } from '../lib/format'
 import { dayKey, formatDayKey } from '../lib/dates'
+import InstallCard from '../components/InstallCard'
 
 export default function Profile() {
   const { profile, updateDisplayName, mode, isSample, runs, settings } = useAppData()
@@ -86,6 +87,8 @@ export default function Profile() {
             </div>
           </dl>
         </Card>
+
+        <InstallCard />
 
         {mode === 'cloud' && (
           <Card title="Change password" subtitle="Shared with RunLedger: both apps use the same account">

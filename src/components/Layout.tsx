@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAppData } from '../data/store'
+import { useInstall } from '../lib/install'
 import { Loading } from './ui'
 
 const NAV = [
@@ -75,6 +76,7 @@ function SyncButton({ compact = false }: { compact?: boolean }) {
 export default function Layout() {
   const { ready, isSample, sync, mode, profile, loadError, reload } = useAppData()
   const [moreOpen, setMoreOpen] = useState(false)
+  const inst = useInstall()
   const loc = useLocation()
   const current = NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))
 
@@ -100,7 +102,12 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto rounded-xl border border-line bg-panel p-3 text-xs text-ink-2">
+        {!inst.installed && inst.canPrompt && (
+          <button className="btn mt-auto mb-3 justify-center" onClick={inst.install}>
+            Install app
+          </button>
+        )}
+        <div className={`${!inst.installed && inst.canPrompt ? '' : 'mt-auto '}rounded-xl border border-line bg-panel p-3 text-xs text-ink-2`}>
           <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
             <span className={`h-2 w-2 rounded-full ${isSample ? 'bg-[#fbbf24]' : 'bg-good'}`} />
             {isSample ? 'Sample data' : 'Your data'}

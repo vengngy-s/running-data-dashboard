@@ -20,6 +20,12 @@ Built with React + TypeScript + Vite + Tailwind CSS + Recharts and hosted for fr
 | Insights | Statements computed from your data, e.g. week-over-week change, 90-day pace change, new PRs, year over year |
 | Settings | Timezone; which activity types count (running only by default) |
 
+## Install on your phone
+
+The site is an installable app (PWA). **Android (Chrome):** menu ⋮ → *Install app*, or the Install button on the Profile page. **iPhone (Safari):** Share → *Add to Home Screen*. It opens full-screen, updates itself, and shows your last loaded data offline.
+
+**Automatic Garmin check:** every time the app opens, every hour while it stays open, when you return to it after more than an hour, and daily at 06:15 (server job). Each check only adds activities that aren't stored yet.
+
 ## Run it locally (Windows, macOS or Linux)
 
 Requires Node.js 20 or newer.
@@ -117,7 +123,7 @@ supabase/functions/rdd-garmin-sync/   the Garmin sync Edge Function
 | 3 ✅ | Garmin Connect **Personal API**: you create a key in Garmin Connect (Settings → Personal API Key). A Supabase Edge Function stores it as a secret, exchanges it for tokens and pulls activities. Includes manual sync, last-sync time, duplicate prevention and clear errors |
 | 4 | File import: .FIT, .GPX, .TCX and Garmin CSV, through the same import pipeline |
 | 5 | Analytics refinements on real data |
-| 6 | PWA: manifest, service worker, install on Android and iOS, offline viewing of loaded data |
+| 6 ✅ | PWA: manifest, service worker, install on Android and iOS, offline viewing of loaded data |
 | 7 | Final deployment docs and Supabase setup guide |
 
 ### Database (`supabase/migrations/001_running_data_init.sql`)

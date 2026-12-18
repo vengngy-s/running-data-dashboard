@@ -75,7 +75,7 @@ export default function SettingsPage() {
               </div>
               <div>
                 <dt className="text-xs text-ink-3">Automatic sync</dt>
-                <dd>Every time you open the site, and daily at 06:15</dd>
+                <dd>When you open the app, hourly while it's open, and daily at 06:15</dd>
               </div>
             </dl>
           )}

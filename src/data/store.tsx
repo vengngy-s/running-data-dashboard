@@ -265,18 +265,47 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (imported) setNonce((n) => n + 1) // reload activities
       else db.fetchSyncState(supabase!).then((st) => st && setGarmin({ connected: true, historyDone: st.backfill_done, totalImported: st.total_imported, lastSuccessAt: st.last_success_at }))
     } catch (e) {
-      setSync((s) => ({ ...s, status: 'error', message: `Sync failed: ${errMsg(e)}${imported ? ` (${imported} activities were imported before the error; sync again to continue.)` : ''}` }))
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      setSync((s) => ({
+        ...s,
+        status: offline && opts.auto ? 'idle' : 'error',
+        message: offline
+          ? opts.auto
+            ? null
+            : "You're offline. Showing your saved data; sync again when you're back online."
+          : `Sync failed: ${errMsg(e)}${imported ? ` (${imported} activities were imported before the error; sync again to continue.)` : ''}`,
+      }))
       if (imported) setNonce((n) => n + 1)
     }
   }, [cloud])
 
-  // Check Garmin for new activities once each time the site is opened (signed in).
-  const autoSynced = useRef(false)
+  // Automatic Garmin check (signed in):
+  //  - every time the site / installed app is opened,
+  //  - every hour while it stays open,
+  //  - when you come back to it after more than an hour away.
+  // Each check only adds activities that aren't in the dashboard yet.
+  const AUTO_SYNC_EVERY_MS = 60 * 60 * 1000
+  const lastAutoCheck = useRef(0)
+  const syncing = sync.status === 'syncing'
+  const syncingRef = useRef(false)
+  syncingRef.current = syncing
   useEffect(() => {
-    if (!cloud || !loaded || loadError || autoSynced.current) return
-    autoSynced.current = true
-    runSync({ auto: true })
-  }, [cloud, loaded, loadError, runSync])
+    if (!cloud || !loaded || loadError) return
+    const check = (force = false) => {
+      if (syncingRef.current || document.visibilityState !== 'visible') return
+      if (!force && Date.now() - lastAutoCheck.current < AUTO_SYNC_EVERY_MS) return
+      lastAutoCheck.current = Date.now()
+      runSync({ auto: true })
+    }
+    if (lastAutoCheck.current === 0) check(true)
+    const timer = setInterval(() => check(), AUTO_SYNC_EVERY_MS)
+    const onVisible = () => check()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [cloud, loaded, loadError, runSync, AUTO_SYNC_EVERY_MS])
 
   const isSample = !!sample
   const allActivities = sample ? sample.activities : activities
