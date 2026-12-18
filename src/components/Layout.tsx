@@ -1,0 +1,167 @@
+import { Suspense, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import {
+  Activity as ActivityIcon,
+  BarChart3,
+  CalendarDays,
+  Gauge,
+  LayoutDashboard,
+  Lightbulb,
+  Menu,
+  RefreshCw,
+  Settings as SettingsIcon,
+  Target,
+  Trophy,
+  X,
+} from 'lucide-react'
+import { useAppData } from '../data/store'
+import { Loading } from './ui'
+
+const NAV = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/distance', label: 'Distance', icon: BarChart3 },
+  { to: '/records', label: 'Personal Records', short: 'Records', icon: Trophy },
+  { to: '/performance', label: 'Performance', icon: Gauge },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/activities', label: 'Activities', icon: ActivityIcon },
+  { to: '/goals', label: 'Goals', icon: Target },
+  { to: '/insights', label: 'Insights', icon: Lightbulb },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon },
+]
+
+const MOBILE_MAIN = ['/', '/distance', '/records', '/activities']
+
+function Logo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden>
+        <rect width="64" height="64" rx="14" fill="#182235" />
+        <path d="M14 44 L26 28 L34 36 L50 18" fill="none" stroke="#f26a1b" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="50" cy="18" r="4" fill="#f8fafc" />
+      </svg>
+      <div className="leading-tight">
+        <div className="text-sm font-semibold">Running Data</div>
+        <div className="text-[11px] text-ink-3">Personal analytics</div>
+      </div>
+    </div>
+  )
+}
+
+function timeAgo(iso: string | null) {
+  if (!iso) return 'Never synced'
+  const s = (Date.now() - Date.parse(iso)) / 1000
+  if (s < 60) return 'Synced just now'
+  if (s < 3600) return `Synced ${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `Synced ${Math.floor(s / 3600)} h ago`
+  return `Synced ${new Date(iso).toLocaleDateString()}`
+}
+
+function SyncButton({ compact = false }: { compact?: boolean }) {
+  const { sync, runSync } = useAppData()
+  const busy = sync.status === 'syncing'
+  return (
+    <div className="flex items-center gap-3">
+      {!compact && <span className="hidden text-xs text-ink-3 sm:inline">{busy ? 'Syncing…' : timeAgo(sync.lastSyncAt)}</span>}
+      <button className="btn" onClick={runSync} disabled={busy} title="Sync with Garmin">
+        <RefreshCw size={15} className={busy ? 'animate-spin' : ''} aria-hidden />
+        {!compact && <span>Sync</span>}
+      </button>
+    </div>
+  )
+}
+
+export default function Layout() {
+  const { ready, isSample, sync } = useAppData()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const loc = useLocation()
+  const current = NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))
+
+  return (
+    <div className="flex min-h-full">
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-[#0d1524] px-3 py-5 lg:flex">
+        <div className="px-2">
+          <Logo />
+        </div>
+        <nav className="mt-8 flex flex-col gap-0.5">
+          {NAV.map((n) => (
+            <NavLink
+              key={n.to}
+              to={n.to}
+              end={n.end}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent-soft font-medium text-[#ffb07f]' : 'text-ink-2 hover:bg-panel hover:text-ink'}`
+              }
+            >
+              <n.icon size={17} aria-hidden />
+              {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-xl border border-line bg-panel p-3 text-xs text-ink-2">
+          <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
+            <span className={`h-2 w-2 rounded-full ${isSample ? 'bg-[#fbbf24]' : 'bg-good'}`} />
+            {isSample ? 'Sample data' : 'Garmin connected'}
+          </div>
+          {isSample ? 'Showing realistic demo activities. Garmin sync arrives in Phase 3.' : timeAgo(sync.lastSyncAt)}
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur sm:px-6">
+          <div className="lg:hidden">
+            <Logo />
+          </div>
+          <div className="hidden text-sm text-ink-2 lg:block">{current?.label}</div>
+          <div className="flex items-center gap-2">
+            {isSample && <span className="hidden rounded-md border border-[#4d3d14] bg-[#2d2410] px-2 py-1 text-[11px] font-medium text-[#fbbf24] sm:inline">Sample data</span>}
+            <SyncButton />
+          </div>
+        </header>
+
+        {sync.status !== 'idle' && sync.message && (
+          <div className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-line bg-panel text-ink-2'}`} role="status">
+            {sync.message}
+          </div>
+        )}
+
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-10">{ready ? (
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
+          ) : (
+            <Loading />
+          )}</main>
+      </div>
+
+      {/* Mobile bottom nav */}
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[#0d1524]/95 backdrop-blur lg:hidden" aria-label="Main">
+        <div className="grid grid-cols-5">
+          {NAV.filter((n) => MOBILE_MAIN.includes(n.to)).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[11px] ${isActive ? 'text-accent' : 'text-ink-3'}`}>
+              <n.icon size={20} aria-hidden />
+              {n.short ?? n.label}
+            </NavLink>
+          ))}
+          <button onClick={() => setMoreOpen((o) => !o)} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${moreOpen || !MOBILE_MAIN.includes(current?.to ?? '/') ? 'text-accent' : 'text-ink-3'}`} aria-expanded={moreOpen}>
+            {moreOpen ? <X size={20} /> : <Menu size={20} />}
+            More
+          </button>
+        </div>
+      </nav>
+      {moreOpen && (
+        <div className="fixed inset-0 z-20 bg-black/50 lg:hidden" onClick={() => setMoreOpen(false)}>
+          <div className="absolute inset-x-3 bottom-20 rounded-2xl border border-line bg-panel p-2" onClick={(e) => e.stopPropagation()}>
+            {NAV.filter((n) => !MOBILE_MAIN.includes(n.to)).map((n) => (
+              <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${isActive ? 'bg-accent-soft text-[#ffb07f]' : 'text-ink'}`}>
+                <n.icon size={18} aria-hidden />
+                {n.label}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
