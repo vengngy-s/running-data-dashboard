@@ -64,7 +64,7 @@ function SyncButton({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
       {!compact && <span className="hidden text-xs text-ink-3 sm:inline">{busy ? 'Syncing…' : timeAgo(sync.lastSyncAt)}</span>}
-      <button className="btn" onClick={runSync} disabled={busy} title="Sync with Garmin">
+      <button className="btn" onClick={() => runSync()} disabled={busy} title="Sync with Garmin">
         <RefreshCw size={15} className={busy ? 'animate-spin' : ''} aria-hidden />
         {!compact && <span>Sync</span>}
       </button>

@@ -75,12 +75,12 @@ export default function SettingsPage() {
               </div>
               <div>
                 <dt className="text-xs text-ink-3">Automatic sync</dt>
-                <dd>Daily at 06:15 (Phnom Penh)</dd>
+                <dd>Every time you open the site, and daily at 06:15</dd>
               </div>
             </dl>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button className="btn btn-primary" onClick={runSync} disabled={sync.status === 'syncing'}>
+            <button className="btn btn-primary" onClick={() => runSync()} disabled={sync.status === 'syncing'}>
               <RefreshCw size={15} className={sync.status === 'syncing' ? 'animate-spin' : ''} /> {sync.status === 'syncing' ? 'Syncing…' : 'Sync now'}
             </button>
           </div>

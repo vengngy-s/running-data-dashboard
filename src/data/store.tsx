@@ -6,7 +6,7 @@
 //   local mode (Supabase not configured, e.g. `npm run dev` without .env.local):
 //     sample data, with goals and settings kept in this browser.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buildSampleDataset, type SampleDataset } from './sample'
 import { useAuth } from './auth'
 import * as db from './db'
@@ -51,7 +51,7 @@ interface AppData {
   getActivity: (id: string) => Activity | undefined
   sync: SyncInfo
   garmin: GarminStatus | null
-  runSync: () => Promise<void>
+  runSync: (opts?: { auto?: boolean }) => Promise<void>
   reload: () => void
 }
 
@@ -225,7 +225,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [cloud],
   )
 
-  const runSync = useCallback(async () => {
+  const runSync = useCallback(async (opts: { auto?: boolean } = {}) => {
     if (!cloud) {
       setSync((s) => ({ ...s, status: 'syncing', message: null }))
       await new Promise((r) => setTimeout(r, 600))
@@ -240,7 +240,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       return
     }
     // Cloud: call the Edge Function batch by batch until the import is complete.
-    setSync((s) => ({ ...s, status: 'syncing', message: 'Connecting to Garmin…' }))
+    // An automatic sync (on opening the site) stays quiet unless it finds something.
+    setSync((s) => ({ ...s, status: 'syncing', message: opts.auto ? null : 'Connecting to Garmin…' }))
     let imported = 0
     let skippedFiles = 0
     try {
@@ -249,14 +250,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         imported += r.imported
         skippedFiles += r.summaryOnly
         if (r.done) break
-        setSync((s) => ({ ...s, status: 'syncing', message: `Importing your Garmin history… ${r.totalImported.toLocaleString()} activities so far. You can keep using the app.` }))
+        setSync((s) => ({ ...s, status: 'syncing', message: `Importing from Garmin… ${r.totalImported.toLocaleString()} activities so far. You can keep using the app.` }))
       }
       setSync({
         lastSyncAt: new Date().toISOString(),
         status: 'success',
         message: imported
           ? `Imported ${imported.toLocaleString()} new ${imported === 1 ? 'activity' : 'activities'} from Garmin.${skippedFiles ? ` ${skippedFiles} run file(s) couldn't be read, so their PRs are estimated.` : ''}`
-          : 'Everything is up to date.',
+          : opts.auto
+            ? null
+            : 'Everything is up to date.',
         importedCount: imported,
       })
       if (imported) setNonce((n) => n + 1) // reload activities
@@ -266,6 +269,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (imported) setNonce((n) => n + 1)
     }
   }, [cloud])
+
+  // Check Garmin for new activities once each time the site is opened (signed in).
+  const autoSynced = useRef(false)
+  useEffect(() => {
+    if (!cloud || !loaded || loadError || autoSynced.current) return
+    autoSynced.current = true
+    runSync({ auto: true })
+  }, [cloud, loaded, loadError, runSync])
 
   const isSample = !!sample
   const allActivities = sample ? sample.activities : activities
