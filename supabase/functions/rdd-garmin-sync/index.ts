@@ -63,6 +63,48 @@ async function ownerId(db: SupabaseClient): Promise<string | null> {
   return (data as { user_id: string } | null)?.user_id ?? null
 }
 
+async function sha8(s: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))
+  return [...h.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function diagnose(rawKey: string) {
+  const key = rawKey.replace(/[\s\u200B-\u200D\uFEFF]+/g, '').replace(/^["']|["']$/g, '')
+  const url = 'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token'
+  const variants: Record<string, RequestInit> = {
+    minimal: { method: 'POST', headers: { Accept: '*/*', Authorization: `ApiKey ${key}` }, body: '' },
+    no_body: { method: 'POST', headers: { Accept: '*/*', Authorization: `ApiKey ${key}` } },
+    node_like: { method: 'POST', headers: { Accept: '*/*', Authorization: `ApiKey ${key}`, 'User-Agent': 'node', 'Accept-Language': '*', 'Sec-Fetch-Mode': 'cors' }, body: '' },
+  }
+  const results: Record<string, unknown> = {}
+  for (const [name, init] of Object.entries(variants)) {
+    try {
+      const r = await fetch(url, init)
+      const text = await r.text()
+      const h: Record<string, string> = {}
+      for (const k of ['server', 'content-type', 'cf-ray', 'x-cache', 'via', 'x-amzn-requestid', 'x-request-id']) {
+        const v = r.headers.get(k)
+        if (v) h[k] = v
+      }
+      results[name] = { status: r.status, headers: h, body: r.ok ? `(token, ${text.length} chars)` : text.slice(0, 300) }
+    } catch (e) {
+      results[name] = { error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  let ip = 'unknown'
+  try {
+    ip = (await (await fetch('https://api.ipify.org')).text()).trim()
+  } catch {
+    /* ignore */
+  }
+  return {
+    key: { length: key.length, rawLength: rawKey.length, starts: key.slice(0, 5), sha256_8: await sha8(key) },
+    region: Deno.env.get('SB_REGION') ?? Deno.env.get('DENO_REGION') ?? 'unknown',
+    outbound_ip: ip,
+    results,
+  }
+}
+
 /** Constant-time comparison for the cron secret. */
 function sameSecret(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false
@@ -94,6 +136,10 @@ Deno.serve(async (req) => {
     if (error || !data.user) return json({ error: 'Please sign in again.' }, 401)
     if (data.user.id !== owner) return json({ error: 'This account cannot sync this dashboard.' }, 403)
   }
+
+  // Diagnostics (owner only): describes the key and Garmin's answer without revealing either.
+  const body = await req.json().catch(() => ({}))
+  if (body?.debug) return json(await diagnose(garminKey))
 
   const started = Date.now()
   try {
