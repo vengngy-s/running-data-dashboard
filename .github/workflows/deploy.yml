@@ -25,14 +25,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Check Supabase settings
+        # Prints only yes/no, never the values.
+        run: |
+          if [ -n "$VITE_SUPABASE_URL" ]; then echo "VITE_SUPABASE_URL: set"; else echo "::warning::VITE_SUPABASE_URL is not set - the site will run in local demo mode"; fi
+          if [ -n "$VITE_SUPABASE_ANON_KEY" ]; then echo "VITE_SUPABASE_ANON_KEY: set"; else echo "::warning::VITE_SUPABASE_ANON_KEY is not set - the site will run in local demo mode"; fi
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
       - name: Build
         run: npm run build
         env:
           # Serve from https://<user>.github.io/<repo>/
           VITE_BASE: /${{ github.event.repository.name }}/
-          # Phase 2: add these as repository secrets (public anon key only, never the service-role key)
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Repository secrets or variables (public anon/publishable key only, never the service-role key)
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
