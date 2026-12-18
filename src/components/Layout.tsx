@@ -12,6 +12,7 @@ import {
   Settings as SettingsIcon,
   Target,
   Trophy,
+  UserRound,
   X,
 } from 'lucide-react'
 import { useAppData } from '../data/store'
@@ -27,6 +28,7 @@ const NAV = [
   { to: '/goals', label: 'Goals', icon: Target },
   { to: '/insights', label: 'Insights', icon: Lightbulb },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
+  { to: '/profile', label: 'Profile', icon: UserRound },
 ]
 
 const MOBILE_MAIN = ['/', '/distance', '/records', '/activities']
@@ -71,7 +73,7 @@ function SyncButton({ compact = false }: { compact?: boolean }) {
 }
 
 export default function Layout() {
-  const { ready, isSample, sync } = useAppData()
+  const { ready, isSample, sync, mode, profile, loadError, reload } = useAppData()
   const [moreOpen, setMoreOpen] = useState(false)
   const loc = useLocation()
   const current = NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))
@@ -101,9 +103,18 @@ export default function Layout() {
         <div className="mt-auto rounded-xl border border-line bg-panel p-3 text-xs text-ink-2">
           <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
             <span className={`h-2 w-2 rounded-full ${isSample ? 'bg-[#fbbf24]' : 'bg-good'}`} />
-            {isSample ? 'Sample data' : 'Garmin connected'}
+            {isSample ? 'Sample data' : 'Your data'}
           </div>
-          {isSample ? 'Showing realistic demo activities. Garmin sync arrives in Phase 3.' : timeAgo(sync.lastSyncAt)}
+          {isSample
+            ? mode === 'cloud'
+              ? 'No activities imported yet. Garmin sync arrives in Phase 3.'
+              : 'Local demo mode: Supabase is not configured.'
+            : timeAgo(sync.lastSyncAt)}
+          {mode === 'cloud' && (
+            <NavLink to="/profile" className="mt-2 block truncate border-t border-line pt-2 text-ink-3 hover:text-ink">
+              {profile.displayName || profile.email}
+            </NavLink>
+          )}
         </div>
       </aside>
 
@@ -120,6 +131,14 @@ export default function Layout() {
           </div>
         </header>
 
+        {loadError && (
+          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-[#5a2020] bg-[#2a1212] px-3 py-2 text-xs text-[#fca5a5] sm:mx-6" role="alert">
+            <span>Couldn't load your data: {loadError}</span>
+            <button className="btn px-2 py-1 text-xs" onClick={reload}>
+              Retry
+            </button>
+          </div>
+        )}
         {sync.status !== 'idle' && sync.message && (
           <div className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-line bg-panel text-ink-2'}`} role="status">
             {sync.message}

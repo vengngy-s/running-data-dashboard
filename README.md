@@ -4,7 +4,7 @@ A personal running analytics web app: distance by week, month, quarter and year,
 
 Built with React + TypeScript + Vite + Tailwind CSS + Recharts and hosted for free on GitHub Pages. Phase 2 adds Supabase and Phase 3 adds Garmin Connect sync.
 
-> **Status: Phase 1 complete.** Every page, filter and chart works on realistic sample data (two years of runs in Phnom Penh). The sample activities go through the same import pipeline that real Garmin and FIT data will use.
+> **Status: Phase 2 complete.** Sign-in, your profile, goals and settings are stored in Supabase (shared with the RunLedger project, owner-only). Until Garmin sync (Phase 3) imports your activities, the dashboard shows clearly labelled sample data: two years of runs in Phnom Penh that go through the same import pipeline real Garmin and FIT data will use.
 
 ## Features (Phase 1)
 
@@ -30,6 +30,22 @@ npm run dev        # http://localhost:5173
 npm test           # calculation tests
 npm run build      # production build in dist/
 ```
+
+## Connect Supabase (Phase 2, one-time)
+
+This app shares the **RunLedger** Supabase project. Every table is prefixed `rdd_`, so nothing touches RunLedger's data, and only one account (yours) can use it.
+
+1. **Create the tables.** Supabase → SQL Editor → New query → paste `supabase/migrations/001_running_data_init.sql` → Run. It is safe to re-run.
+2. **Make yourself the owner.** Open `supabase/setup_owner.sql`, replace `YOUR_EMAIL@example.com` with the email you use for RunLedger, paste it into a new query and run it. It should return one row with your email.
+3. **Allow the password-reset link.** Supabase → Authentication → URL Configuration → Redirect URLs → add `https://<your-username>.github.io/running-data-dashboard/**`. Leave the Site URL as it is (RunLedger's).
+4. **Give the build the public keys.** GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
+   - `VITE_SUPABASE_URL`: Supabase → Project Settings → API → Project URL
+   - `VITE_SUPABASE_ANON_KEY`: the **anon / publishable** key (never the service_role / secret key)
+5. Re-run the **Deploy to GitHub Pages** workflow. The site now asks you to sign in with your RunLedger email and password.
+
+Without step 4 the site keeps working in local demo mode (sample data, no sign-in). For local development, copy `.env.example` to `.env.local` and fill in the same two values.
+
+**Access rules:** the database only accepts the user listed in `rdd_owner`. Any other RunLedger account that signs in sees a "No access" screen and can't read or write anything (enforced by Row Level Security, not just the UI). There is no sign-up page. Changing your password here also changes it for RunLedger, because both apps use the same account.
 
 ## Deploy to GitHub Pages
 
@@ -74,22 +90,28 @@ src/
 | Phase | Scope |
 |---|---|
 | 1 ✅ | Full dashboard UI and analytics on sample data |
-| 2 | Supabase: database, auth (sign-in for you only), profile, goals and settings stored server-side, Row Level Security |
+| 2 ✅ | Supabase: database, auth (sign-in for you only), profile, goals and settings stored server-side, Row Level Security |
 | 3 | Garmin Connect **Personal API**: you create a key in Garmin Connect (Settings → Personal API Key). A Supabase Edge Function stores it as a secret, exchanges it for tokens and pulls activities. Includes manual sync, last-sync time, duplicate prevention and clear errors |
 | 4 | File import: .FIT, .GPX, .TCX and Garmin CSV, through the same import pipeline |
 | 5 | Analytics refinements on real data |
 | 6 | PWA: manifest, service worker, install on Android and iOS, offline viewing of loaded data |
 | 7 | Final deployment docs and Supabase setup guide |
 
-### Planned Supabase schema (Phase 2)
+### Database (`supabase/migrations/001_running_data_init.sql`)
 
-Same tables as the original spec, with the storage change agreed for the free tier:
+| Table | Contents |
+|---|---|
+| `rdd_owner` | the one account allowed to use the app |
+| `rdd_profiles` | email, display name, timezone, activity types counted in statistics |
+| `rdd_activities` | one row per activity (summary values). Duplicates are blocked by `(user_id, garmin_activity_id)` and by a start-minute + distance key for file imports. `average_pace` is a generated column |
+| `rdd_activity_streams` | **one row per activity** with the thinned track (~1 point / 5 s) as compact column arrays in JSON |
+| `rdd_best_efforts` | fastest 1K … marathon per activity, computed at import, with `verified` / `method` |
+| `rdd_laps` | auto-laps |
+| `rdd_goals` | goal type and target |
+| `rdd_sync_history` | each sync: status, time, imported/skipped counts, error |
+| `rdd_personal_records` (view) | current record per distance, verified preferred over estimated |
 
-- `profiles`, `activities` (summary columns plus `has_gps`, `source`, a unique `(user_id, garmin_activity_id)` key and a unique `(user_id, start_time, distance)` fallback for duplicate prevention), `running_goals`, `sync_history`
-- `activity_streams`: **one row per activity** holding the thinned arrays (time, distance, lat/lng, HR, elevation, cadence) as compact JSON, instead of one row per GPS point
-- `activity_best_efforts` (`activity_id`, `distance_key`, `seconds`, `method`, `verified`): computed at import; `personal_records` is derived from it
-- `activity_laps`
-- RLS on every table: `user_id = auth.uid()`
+Row Level Security is on for every table: `user_id = auth.uid()` **and** the user is the owner. Anonymous visitors have no access at all.
 
 ## Security
 

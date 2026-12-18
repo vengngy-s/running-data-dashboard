@@ -1,12 +1,18 @@
-// App data context.
-// Phase 1: activities come from the sample dataset; goals and settings are kept
-// in localStorage. Phase 2 swaps this provider's internals for Supabase without
-// changing any page, because pages only use the hooks below.
+// App data context. Pages only use useAppData(), so the source can change
+// without touching them.
+//   cloud mode (Supabase configured, owner signed in): profile, settings, goals
+//     and activities come from the rdd_ tables. If no activities have been
+//     imported yet, the sample dataset is shown and clearly labelled.
+//   local mode (Supabase not configured, e.g. `npm run dev` without .env.local):
+//     sample data, with goals and settings kept in this browser.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildSampleDataset, type SampleDataset } from './sample'
+import { useAuth } from './auth'
+import * as db from './db'
+import { supabase } from '../lib/supabase'
 import { filterByTypes } from '../lib/stats'
-import { RUNNING_TYPES, type Activity, type Goal, type Settings, type StreamPoint } from '../lib/types'
+import { RUNNING_TYPES, type Activity, type Goal, type GoalType, type Settings, type StreamPoint } from '../lib/types'
 
 export interface SyncInfo {
   lastSyncAt: string | null
@@ -15,21 +21,30 @@ export interface SyncInfo {
   importedCount: number
 }
 
+export interface Profile {
+  email: string | null
+  displayName: string | null
+}
+
 interface AppData {
   ready: boolean
+  mode: 'cloud' | 'local'
   isSample: boolean
+  loadError: string | null
   allActivities: Activity[]
-  /** Activities of the included types (running only by default). */
   runs: Activity[]
   settings: Settings
   updateSettings: (patch: Partial<Settings>) => void
+  profile: Profile
+  updateDisplayName: (name: string) => Promise<string | null>
   goals: Goal[]
-  saveGoal: (g: Omit<Goal, 'id' | 'createdAt'> & { id?: string }) => void
-  deleteGoal: (id: string) => void
+  saveGoal: (g: { id?: string; type: GoalType; target: number }) => Promise<string | null>
+  deleteGoal: (id: string) => Promise<string | null>
   getStream: (id: string) => Promise<StreamPoint[] | null>
   getActivity: (id: string) => Activity | undefined
   sync: SyncInfo
   runSync: () => Promise<void>
+  reload: () => void
 }
 
 const Ctx = createContext<AppData | null>(null)
@@ -77,82 +92,178 @@ const DEFAULT_GOALS: Goal[] = [
   { id: 'g4', type: 'weekly_runs', target: 4, createdAt: '2026-01-01T00:00:00Z' },
 ]
 
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e))
+
 export function AppDataProvider({ children }: { children: ReactNode }) {
-  const [dataset, setDataset] = useState<SampleDataset | null>(null)
+  const { status, user } = useAuth()
+  const cloud = status === 'ready' && !!supabase && !!user
+  const mode: 'cloud' | 'local' = cloud ? 'cloud' : 'local'
+
+  const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [activities, setActivities] = useState<Activity[]>([])
+  const [sample, setSample] = useState<SampleDataset | null>(null)
   const [settings, setSettings] = useState<Settings>(() =>
-    load<Settings>(LS_SETTINGS, { timezone: browserTz, includedTypes: RUNNING_TYPES }),
+    cloud ? { timezone: browserTz, includedTypes: RUNNING_TYPES } : load<Settings>(LS_SETTINGS, { timezone: browserTz, includedTypes: RUNNING_TYPES }),
   )
-  const [goals, setGoals] = useState<Goal[]>(() => loadArr(LS_GOALS, DEFAULT_GOALS))
+  const [profile, setProfile] = useState<Profile>({ email: user?.email ?? null, displayName: null })
+  const [goals, setGoals] = useState<Goal[]>(() => (cloud ? [] : loadArr(LS_GOALS, DEFAULT_GOALS)))
   const [sync, setSync] = useState<SyncInfo>(() =>
-    load<SyncInfo>(LS_SYNC, { lastSyncAt: null, status: 'idle', message: null, importedCount: 0 }),
+    cloud ? { lastSyncAt: null, status: 'idle', message: null, importedCount: 0 } : load<SyncInfo>(LS_SYNC, { lastSyncAt: null, status: 'idle', message: null, importedCount: 0 }),
   )
+  const [nonce, setNonce] = useState(0)
 
   useEffect(() => {
-    // Defer so the shell paints first; generation takes a few hundred ms.
-    const id = setTimeout(() => setDataset(buildSampleDataset()), 30)
-    return () => clearTimeout(id)
-  }, [])
+    let live = true
+    setLoaded(false)
+    setLoadError(null)
+    ;(async () => {
+      try {
+        if (cloud) {
+          const sb = supabase!
+          const [p, g, acts, last] = await Promise.all([db.fetchProfile(sb, user!.id), db.fetchGoals(sb), db.fetchActivities(sb), db.fetchLastSync(sb)])
+          if (!live) return
+          if (p) {
+            setSettings(db.profileToSettings(p))
+            setProfile({ email: p.email ?? user!.email ?? null, displayName: p.display_name })
+          }
+          setGoals(g)
+          setActivities(acts)
+          if (last) setSync({ lastSyncAt: last.sync_date, status: 'idle', message: null, importedCount: last.imported_count })
+          // Nothing imported yet: show the sample dataset (labelled) until Garmin sync is connected.
+          setSample(acts.length ? null : buildSampleDataset())
+        } else {
+          await new Promise((r) => setTimeout(r, 30)) // let the shell paint first
+          if (!live) return
+          setSample(buildSampleDataset())
+        }
+      } catch (e) {
+        if (live) setLoadError(errMsg(e))
+      } finally {
+        if (live) setLoaded(true)
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [cloud, user, nonce])
 
-  const updateSettings = useCallback((patch: Partial<Settings>) => {
-    setSettings((s) => {
-      const next = { ...s, ...patch }
-      save(LS_SETTINGS, next)
-      return next
-    })
-  }, [])
+  const updateSettings = useCallback(
+    (patch: Partial<Settings>) => {
+      setSettings((s) => {
+        const next = { ...s, ...patch }
+        if (cloud) {
+          db.updateProfile(supabase!, user!.id, { timezone: next.timezone, included_types: next.includedTypes }).catch((e) => setLoadError(`Could not save settings: ${errMsg(e)}`))
+        } else save(LS_SETTINGS, next)
+        return next
+      })
+    },
+    [cloud, user],
+  )
 
-  const saveGoal = useCallback((g: Omit<Goal, 'id' | 'createdAt'> & { id?: string }) => {
-    setGoals((list) => {
-      const exists = g.id && list.some((x) => x.id === g.id)
-      const next = exists
-        ? list.map((x) => (x.id === g.id ? { ...x, type: g.type, target: g.target } : x))
-        : [...list, { id: crypto.randomUUID?.() ?? String(Date.now()), type: g.type, target: g.target, createdAt: new Date().toISOString() }]
-      save(LS_GOALS, next)
-      return next
-    })
-  }, [])
+  const updateDisplayName = useCallback(
+    async (name: string) => {
+      try {
+        if (cloud) await db.updateProfile(supabase!, user!.id, { display_name: name.trim() || null })
+        setProfile((p) => ({ ...p, displayName: name.trim() || null }))
+        return null
+      } catch (e) {
+        return errMsg(e)
+      }
+    },
+    [cloud, user],
+  )
 
-  const deleteGoal = useCallback((id: string) => {
-    setGoals((list) => {
-      const next = list.filter((g) => g.id !== id)
-      save(LS_GOALS, next)
-      return next
-    })
-  }, [])
+  const saveGoal = useCallback(
+    async (g: { id?: string; type: GoalType; target: number }) => {
+      try {
+        if (cloud) {
+          const saved = await db.upsertGoal(supabase!, user!.id, g)
+          setGoals((list) => (g.id ? list.map((x) => (x.id === g.id ? saved : x)) : [...list, saved]))
+        } else {
+          setGoals((list) => {
+            const next = g.id
+              ? list.map((x) => (x.id === g.id ? { ...x, type: g.type, target: g.target } : x))
+              : [...list, { id: crypto.randomUUID?.() ?? String(Date.now()), type: g.type, target: g.target, createdAt: new Date().toISOString() }]
+            save(LS_GOALS, next)
+            return next
+          })
+        }
+        return null
+      } catch (e) {
+        return errMsg(e)
+      }
+    },
+    [cloud, user],
+  )
+
+  const deleteGoal = useCallback(
+    async (id: string) => {
+      try {
+        if (cloud) await db.removeGoal(supabase!, id)
+        setGoals((list) => {
+          const next = list.filter((g) => g.id !== id)
+          if (!cloud) save(LS_GOALS, next)
+          return next
+        })
+        return null
+      } catch (e) {
+        return errMsg(e)
+      }
+    },
+    [cloud],
+  )
 
   const runSync = useCallback(async () => {
     setSync((s) => ({ ...s, status: 'syncing', message: null }))
     await new Promise((r) => setTimeout(r, 900))
-    // Phase 3 replaces this with a call to the Supabase Edge Function that
-    // talks to the Garmin Personal API. In sample mode nothing new is imported.
+    // Phase 3 replaces this with the Supabase Edge Function that calls the
+    // Garmin Personal API and records the result in rdd_sync_history.
     const next: SyncInfo = {
       lastSyncAt: new Date().toISOString(),
       status: 'success',
-      message: 'Sample mode: Garmin sync is not connected yet, so no new activities were imported.',
+      message: 'Garmin sync is not connected yet (Phase 3), so no new activities were imported.',
       importedCount: 0,
     }
-    save(LS_SYNC, next)
+    if (!cloud) save(LS_SYNC, next)
     setSync(next)
-  }, [])
+  }, [cloud])
 
-  const allActivities = dataset?.activities ?? []
+  const isSample = !!sample
+  const allActivities = sample ? sample.activities : activities
   const runs = useMemo(() => filterByTypes(allActivities, settings.includedTypes), [allActivities, settings.includedTypes])
   const byId = useMemo(() => new Map(allActivities.map((a) => [a.id, a])), [allActivities])
 
+  const getStream = useCallback(
+    async (id: string) => {
+      if (sample) return sample.stream(id)
+      if (!cloud) return null
+      const a = byId.get(id)
+      if (a && !a.hasStream) return null
+      return db.fetchStream(supabase!, id)
+    },
+    [sample, cloud, byId],
+  )
+
   const value: AppData = {
-    ready: !!dataset,
-    isSample: true,
+    ready: loaded && (!!sample || cloud),
+    mode,
+    isSample,
+    loadError,
     allActivities,
     runs,
     settings,
     updateSettings,
+    profile,
+    updateDisplayName,
     goals,
     saveGoal,
     deleteGoal,
-    getStream: async (id) => dataset?.stream(id) ?? null,
+    getStream,
     getActivity: (id) => byId.get(id),
     sync,
     runSync,
+    reload: () => setNonce((n) => n + 1),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

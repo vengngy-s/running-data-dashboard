@@ -7,7 +7,7 @@ import { ACTIVITY_TYPE_LABEL, RUNNING_TYPES, type ActivityType } from '../lib/ty
 const ALL_TYPES = Object.keys(ACTIVITY_TYPE_LABEL) as ActivityType[]
 
 export default function SettingsPage() {
-  const { settings, updateSettings, sync, runSync, allActivities, isSample } = useAppData()
+  const { settings, updateSettings, sync, runSync, allActivities, mode } = useAppData()
   const zones = useMemo(() => {
     let list: string[] = []
     try {
@@ -28,7 +28,7 @@ export default function SettingsPage() {
     <div>
       <PageHeader title="Settings" />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Timezone" subtitle="Used for daily, ISO-week, monthly, quarterly and yearly grouping">
+        <Card title="Timezone" subtitle={`Used for daily, ISO-week, monthly, quarterly and yearly grouping · ${mode === 'cloud' ? 'saved to your account' : 'saved in this browser'}`}>
           <select className="input w-full" value={settings.timezone} onChange={(e) => updateSettings({ timezone: e.target.value })}>
             {zones.map((z) => (
               <option key={z} value={z}>
@@ -55,7 +55,7 @@ export default function SettingsPage() {
         <Card
           title="Garmin Connect"
           subtitle="Garmin Connect Personal API (your own data, read-only)"
-          action={<Badge tone={isSample ? 'warn' : 'good'}>{isSample ? 'Not connected' : 'Connected'}</Badge>}
+          action={<Badge tone="warn">Not connected</Badge>}
         >
           <p className="text-sm text-ink-2">
             Coming in Phase 3. You'll create a Personal API key in Garmin Connect on the web (Settings → Personal API Key). The key is stored only in Supabase Edge Function secrets, never in this app's code or the GitHub repo.
