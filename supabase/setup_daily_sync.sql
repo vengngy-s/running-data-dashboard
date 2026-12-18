@@ -30,7 +30,8 @@ select cron.schedule(
   '15 23 * * *',
   $job$
   select net.http_post(
-    url := 'https://cpjgehfkhayqzaqzxyfz.supabase.co/functions/v1/rdd-garmin-sync',
+    -- us-east-1: Garmin rejects requests from most other cloud regions.
+    url := 'https://cpjgehfkhayqzaqzxyfz.supabase.co/functions/v1/rdd-garmin-sync?forceFunctionRegion=us-east-1',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'rdd_cron_secret')

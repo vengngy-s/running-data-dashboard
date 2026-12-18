@@ -64,6 +64,8 @@ The sync runs in a Supabase Edge Function (`supabase/functions/rdd-garmin-sync`)
 4. **First sync.** Open the app → **Sync**. Keep the tab open while the history imports; the banner shows progress. If it stops (network, closed tab), press Sync again and it continues where it left off.
 5. **Daily sync.** Run `supabase/setup_daily_sync.sql` in the SQL Editor. It schedules the sync for 06:15 Phnom Penh time and prints a secret; add it in **Edge Functions → Secrets** as `RDD_CRON_SECRET`.
 
+**Region:** Garmin's Cloudflare protection answers `500` to requests from most cloud regions. In testing only `us-east-1` got through, so the app and the daily job call the function with `?forceFunctionRegion=us-east-1` (the app falls back to other regions if that ever stops working). The function has an owner-only diagnostic: POST `{"debug": true}` reports the key fingerprint, the region and Garmin's answer.
+
 Redeploy the function (step 3) whenever `supabase/functions/` changes. Function logs: Supabase → Edge Functions → rdd-garmin-sync → Logs.
 
 ## Deploy to GitHub Pages

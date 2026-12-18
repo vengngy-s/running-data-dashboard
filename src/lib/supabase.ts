@@ -22,6 +22,7 @@ export const supabase: SupabaseClient | null =
     : null
 
 export const cloudEnabled = supabase !== null
+export const supabaseUrl = url ?? null
 
 /** Where password-reset emails send you back to (must be in Supabase Auth → Redirect URLs). */
 export function appUrl(path = '') {

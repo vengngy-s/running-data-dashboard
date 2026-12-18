@@ -3,6 +3,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Activity, ActivityType, BestEffort, Goal, GoalType, Lap, PrDistanceKey, Settings, StreamPoint } from '../lib/types'
+import { supabaseUrl } from '../lib/supabase'
 import { pointsToStream, type StoredPoints } from '../../supabase/functions/_shared/streams.ts'
 export { dedupeKey, pointsToStream, streamToPoints, type StoredPoints } from '../../supabase/functions/_shared/streams.ts'
 
@@ -169,23 +170,52 @@ export interface SyncCallResult {
   message: string
 }
 
+/**
+ * Garmin's Cloudflare protection rejects requests from most cloud regions (it
+ * answers 500). In testing only us-east-1 got through, so the function is run
+ * there, with other regions as a fallback if that ever changes.
+ */
+export const SYNC_REGIONS = ['us-east-1', 'us-east-2', 'us-west-2', 'ca-central-1', 'eu-west-1', 'ap-southeast-1']
+let workingRegion: string | null = null
+
+async function invokeSync(sb: SupabaseClient, region: string): Promise<SyncCallResult> {
+  const { data: sess } = await sb.auth.getSession()
+  const token = sess.session?.access_token
+  if (!token) throw new Error('Please sign in again.')
+  const base = supabaseUrl
+  if (!base) throw new Error('Supabase is not configured.')
+  let res: Response
+  try {
+    res = await fetch(`${base}/functions/v1/rdd-garmin-sync?forceFunctionRegion=${region}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'app' }),
+    })
+  } catch {
+    throw new Error('The Garmin sync function is not reachable. Check your connection, or whether it has been deployed (see README → Garmin sync).')
+  }
+  const body = await res.json().catch(() => null)
+  if (!res.ok) {
+    if (res.status === 404) throw new Error('The Garmin sync function is not deployed yet (see README → Garmin sync).')
+    throw new Error(body?.error ?? `The sync function returned ${res.status}.`)
+  }
+  return body as SyncCallResult
+}
+
 /** One batch of the Garmin sync Edge Function. Throws with a readable message. */
 export async function callGarminSync(sb: SupabaseClient): Promise<SyncCallResult> {
-  const { data, error } = await sb.functions.invoke('rdd-garmin-sync', { body: { source: 'app' } })
-  if (error) {
-    let msg = error.message
-    const ctx = (error as { context?: Response }).context
-    if (ctx && typeof ctx.json === 'function') {
-      try {
-        const body = await ctx.json()
-        if (body?.error) msg = body.error
-      } catch {
-        /* not JSON */
-      }
+  const order = workingRegion ? [workingRegion, ...SYNC_REGIONS.filter((r) => r !== workingRegion)] : SYNC_REGIONS
+  let last: Error | null = null
+  for (const region of order) {
+    try {
+      const r = await invokeSync(sb, region)
+      workingRegion = region
+      return r
+    } catch (e) {
+      last = e as Error
+      // Only a Garmin server error means "this region is blocked"; anything else is a real error.
+      if (!/Garmin had a server error/.test(last.message)) throw last
     }
-    if (/failed to send|fetch|not found|404/i.test(msg) && !/Garmin/.test(msg))
-      msg = 'The Garmin sync function is not reachable. Has it been deployed? (see README → Garmin sync)'
-    throw new Error(msg)
   }
-  return data as SyncCallResult
+  throw new Error(`${last?.message ?? 'Sync failed.'} (tried regions: ${order.join(', ')})`)
 }
