@@ -80,7 +80,7 @@ export function LoginPage() {
   }
 
   return (
-    <Shell title={view === 'login' ? 'Running Data' : 'Reset password'} subtitle={view === 'login' ? 'Sign in to your running dashboard' : "We'll email you a link to set a new password"}>
+    <Shell title={view === 'login' ? 'Vengngy Running Data' : 'Reset password'} subtitle={view === 'login' ? 'Sign in to your running dashboard' : "We'll email you a link to set a new password"}>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         {view === 'login' && <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}

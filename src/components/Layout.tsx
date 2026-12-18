@@ -43,7 +43,7 @@ function Logo() {
         <circle cx="50" cy="18" r="4" fill="#f8fafc" />
       </svg>
       <div className="leading-tight">
-        <div className="text-sm font-semibold">Running Data</div>
+        <div className="text-sm font-semibold">Vengngy Running Data</div>
         <div className="text-[11px] text-ink-3">Personal analytics</div>
       </div>
     </div>

@@ -16,8 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Running Data Dashboard',
-        short_name: 'Running Data',
+        name: 'Vengngy Running Data',
+        short_name: 'Vengngy Running Data',
         description: 'Personal running analytics synced from Garmin',
         theme_color: '#0b1220',
         background_color: '#0b1220',
