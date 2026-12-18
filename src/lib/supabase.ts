@@ -2,8 +2,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 // Public values only (safe in the browser). They come from GitHub repository
 // secrets at build time, or from .env.local when developing.
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Trim spaces, line breaks and stray quotes that sneak in when pasting secrets.
+const clean = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '').trim() : '') || undefined
+const url = clean(import.meta.env.VITE_SUPABASE_URL)?.replace(/\/+$/, '')
+const key = clean(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 /** null = not configured: the app runs in local demo mode without sign-in. */
 export const supabase: SupabaseClient | null =
