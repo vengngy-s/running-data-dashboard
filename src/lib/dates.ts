@@ -126,7 +126,7 @@ export function daysInMonth(key: string): number {
 
 // ---------- Ranges ----------
 
-export type RangePreset = 'week' | 'month' | 'quarter' | 'year' | 'all' | 'custom'
+export type RangePreset = 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all' | 'custom'
 
 export interface DateRange {
   preset: RangePreset
@@ -135,6 +135,7 @@ export interface DateRange {
 }
 
 export const PRESET_LABEL: Record<RangePreset, string> = {
+  today: 'Today',
   week: 'This Week',
   month: 'This Month',
   quarter: 'This Quarter',
@@ -146,6 +147,8 @@ export const PRESET_LABEL: Record<RangePreset, string> = {
 export function presetRange(preset: RangePreset, tz: string, custom?: { start: string; end: string }): DateRange {
   const today = todayKey(tz)
   switch (preset) {
+    case 'today':
+      return { preset, start: today, end: today }
     case 'week':
       return { preset, start: startOfIsoWeek(today), end: today }
     case 'month':
@@ -170,6 +173,9 @@ export function previousRange(r: DateRange): DateRange | null {
   const elapsed = diffDays(r.start, r.end)
   let start: string
   switch (r.preset) {
+    case 'today':
+      start = addDays(r.start, -1) // yesterday
+      break
     case 'week':
       start = addDays(r.start, -7)
       break

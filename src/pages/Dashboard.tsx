@@ -5,7 +5,7 @@ import { Clock, Footprints, Gauge, HeartPulse, MapPin, Mountain, Route, Ruler, T
 import { useAppData } from '../data/store'
 import { Card, COLORS, Delta, PageHeader, RangeFilter, StatCard, TipBox, Empty, useRange } from '../components/ui'
 import GoalBar from '../components/GoalBar'
-import { dayKey, formatDayKey, previousRange, PRESET_LABEL } from '../lib/dates'
+import { addDays, dayKey, formatDayKey, previousRange, PRESET_LABEL } from '../lib/dates'
 import { fmtDuration, fmtHours, fmtKm, fmtNum, fmtPace, pctChange } from '../lib/format'
 import { goalProgress } from '../lib/goals'
 import { buildInsights } from '../lib/insights'
@@ -25,18 +25,21 @@ export default function Dashboard() {
     const pr = previousRange(range)
     return pr ? summarize(filterByRange(runs, pr, tz)) : null
   }, [runs, range, tz])
-  const series = useMemo(() => rangeSeries(inRange, range, tz), [inRange, range, tz])
+  // "Today" alone would be a single bar, so the chart shows the last 7 days instead.
+  const chartRange = useMemo(() => (preset === 'today' && range.end ? { preset: 'custom' as const, start: addDays(range.end, -6), end: range.end } : range), [preset, range])
+  const chartRuns = useMemo(() => (chartRange === range ? inRange : filterByRange(runs, chartRange, tz)), [chartRange, range, inRange, runs, tz])
+  const series = useMemo(() => rangeSeries(chartRuns, chartRange, tz), [chartRuns, chartRange, tz])
   const insights = useMemo(() => buildInsights(runs, tz).slice(0, 4), [runs, tz])
   const prs = useMemo(() => computePRs(runs), [runs])
   const recent = inRange.slice(0, 6)
   const progress = goals.map((g) => goalProgress(g, runs, tz))
 
   const cmp = (cur: number, p: number | undefined) => (prev ? <Delta pct={pctChange(cur, p ?? 0)} /> : undefined)
-  const cmpLabel = prev ? `vs previous ${preset === 'custom' ? 'period' : preset}` : undefined
+  const cmpLabel = prev ? (preset === 'today' ? 'vs yesterday' : `vs previous ${preset === 'custom' ? 'period' : preset}`) : undefined
 
   return (
     <div>
-      <PageHeader title="Dashboard" subtitle={`${PRESET_LABEL[preset]}${range.start ? ` · ${formatDayKey(range.start)} – ${formatDayKey(range.end!)}` : ''}`}>
+      <PageHeader title="Dashboard" subtitle={`${PRESET_LABEL[preset]}${range.start ? ` · ${range.start === range.end ? formatDayKey(range.start) : `${formatDayKey(range.start)} – ${formatDayKey(range.end!)}`}` : ''}`}>
         <RangeFilter />
       </PageHeader>
 
@@ -61,14 +64,14 @@ export default function Dashboard() {
         <Card
           className="xl:col-span-2"
           title="Distance"
-          subtitle={`Kilometres per ${series.granularity === 'day' ? 'day' : series.granularity === 'week' ? 'ISO week' : 'month'}`}
+          subtitle={preset === 'today' ? 'Kilometres per day · last 7 days' : `Kilometres per ${series.granularity === 'day' ? 'day' : series.granularity === 'week' ? 'ISO week' : 'month'}`}
           action={
             <Link to="/distance" className="text-xs text-accent hover:underline">
               Distance analytics →
             </Link>
           }
         >
-          {s.count === 0 ? (
+          {chartRuns.length === 0 ? (
             <Empty>No runs in this period.</Empty>
           ) : (
             <div className="h-64">

@@ -44,7 +44,7 @@ export function useRange() {
 
 export function RangeFilter() {
   const { preset, setPreset, custom, setCustom } = useRange()
-  const presets: RangePreset[] = ['week', 'month', 'quarter', 'year', 'all', 'custom']
+  const presets: RangePreset[] = ['today', 'week', 'month', 'quarter', 'year', 'all', 'custom']
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="seg" role="group" aria-label="Date range">

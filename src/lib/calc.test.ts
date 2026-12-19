@@ -29,6 +29,9 @@ describe('dates', () => {
     expect(dayKey('2025-12-31T23:30:00Z', 'Asia/Phnom_Penh')).toBe('2026-01-01')
     expect(dayKey('2025-12-31T23:30:00Z', 'UTC')).toBe('2025-12-31')
   })
+  it('today compares with yesterday', () => {
+    expect(previousRange({ preset: 'today', start: '2026-12-19', end: '2026-12-19' })).toEqual({ preset: 'custom', start: '2026-12-18', end: '2026-12-18' })
+  })
   it('previous range keeps the same elapsed days', () => {
     expect(previousRange({ preset: 'month', start: '2026-12-01', end: '2026-12-18' })).toEqual({ preset: 'custom', start: '2026-11-01', end: '2026-11-18' })
   })
