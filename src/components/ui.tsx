@@ -2,18 +2,10 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { PRESET_LABEL, presetRange, todayKey, type DateRange, type RangePreset } from '../lib/dates'
 import { useAppData } from '../data/store'
+import { palette, type Palette } from '../lib/theme'
 
-export const COLORS = {
-  accent: '#f26a1b',
-  blue: '#338ced',
-  aqua: '#00a888',
-  grid: '#1e2940',
-  ink2: '#a3b0c5',
-  ink3: '#6b7890',
-  panel: '#121a2b',
-  good: '#0aac23',
-  bad: '#eb6263',
-}
+/** Chart colours for the current theme (pages re-render when the theme changes). */
+export const COLORS = new Proxy({} as Palette, { get: (_t, k: string) => palette()[k as keyof Palette] })
 
 // ---------- Shared date range (persists while navigating) ----------
 
@@ -101,7 +93,7 @@ export function Delta({ pct, invert = false, suffix = '' }: { pct: number | null
   const flat = Math.abs(pct) < 0.5
   const good = invert ? pct < 0 : pct > 0
   const Icon = flat ? Minus : pct > 0 ? ArrowUpRight : ArrowDownRight
-  const cls = flat ? 'text-ink-3' : good ? 'text-[#3fcf5a]' : 'text-bad'
+  const cls = flat ? 'text-ink-3' : good ? 'text-up' : 'text-bad'
   return (
     <span className={`inline-flex items-center gap-0.5 text-xs font-medium tabular ${cls}`}>
       <Icon size={13} aria-hidden />
@@ -136,11 +128,11 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'good' | 'warn' | 'accent'; children: ReactNode }) {
   const cls =
     tone === 'good'
-      ? 'bg-[#0d2a17] text-[#4ade80] border-[#164d28]'
+      ? 'bg-ok-bg text-ok-ink border-ok-line'
       : tone === 'warn'
-        ? 'bg-[#2d2410] text-[#fbbf24] border-[#4d3d14]'
+        ? 'bg-warn-bg text-warn-ink border-warn-line'
         : tone === 'accent'
-          ? 'bg-accent-soft text-[#ff9a5c] border-[#5a3219]'
+          ? 'bg-accent-soft text-accent-ink border-accent-line'
           : 'bg-panel-2 text-ink-2 border-line'
   return <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${cls}`}>{children}</span>
 }
@@ -160,7 +152,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
 /** Dark tooltip shell for Recharts. */
 export function TipBox({ title, rows }: { title: ReactNode; rows: { label: string; value: string; color?: string }[] }) {
   return (
-    <div className="rounded-lg border border-line bg-[#0e1626] px-3 py-2 text-xs shadow-xl">
+    <div className="rounded-lg border border-line bg-tip px-3 py-2 text-xs shadow-xl">
       <div className="mb-1 font-medium text-ink">{title}</div>
       {rows.map((r) => (
         <div key={r.label} className="flex items-center justify-between gap-4 text-ink-2">

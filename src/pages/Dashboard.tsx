@@ -81,7 +81,7 @@ export default function Dashboard() {
                   <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
                   <YAxis tickLine={false} axisLine={false} width={44} />
                   <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    cursor={{ fill: 'var(--color-hover)' }}
                     content={({ active, payload }) =>
                       active && payload?.length ? (
                         <TipBox
@@ -174,7 +174,7 @@ export default function Dashboard() {
                 </span>
                 <span className="tabular font-medium">
                   {p.current ? fmtDuration(p.current.seconds) : '–'}
-                  {p.current && !p.current.verified && <span className="ml-1 text-[11px] font-normal text-[#fbbf24]">est.</span>}
+                  {p.current && !p.current.verified && <span className="ml-1 text-[11px] font-normal text-warn-ink">est.</span>}
                 </span>
               </li>
             ))}

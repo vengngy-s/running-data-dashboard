@@ -82,13 +82,13 @@ export default function Goals() {
       </PageHeader>
 
       {error && (
-        <p className="mb-4 rounded-lg border border-[#5a2020] bg-[#2a1212] px-3 py-2 text-xs text-[#fca5a5]" role="alert">
+        <p className="mb-4 rounded-lg border border-err-line bg-err-bg px-3 py-2 text-xs text-err-ink" role="alert">
           {error}
         </p>
       )}
       {achieved.length > 0 && (
-        <div className="mb-4 rounded-2xl border border-[#164d28] bg-gradient-to-r from-[#0d2a17] to-panel p-4">
-          <div className="text-sm font-semibold text-[#4ade80]">
+        <div className="mb-4 rounded-2xl border border-ok-line bg-gradient-to-r from-ok-bg to-panel p-4">
+          <div className="text-sm font-semibold text-ok-ink">
             {achieved.length === 1 ? 'Goal achieved!' : `${achieved.length} goals achieved!`}
           </div>
           <div className="mt-1 text-sm text-ink-2">{achieved.map((p) => GOAL_LABEL[p.goal.type]).join(', ')}: done for {achieved[0].periodLabel.toLowerCase()}. Keep it up.</div>
@@ -159,7 +159,7 @@ function GoalHistory({ goal }: { goal: Goal }) {
           const hit = v >= goal.target
           return (
             <div key={r.key} className="flex-1" title={`${periodLabel(r.key)}: ${isRuns ? v : v.toFixed(1)} ${isRuns ? 'runs' : 'km'}`}>
-              <div className={`flex h-7 items-center justify-center rounded-md text-[10px] tabular ${hit ? 'bg-[#0d2a17] text-[#4ade80]' : 'bg-panel-2 text-ink-3'}`}>{isRuns ? v : Math.round(v)}</div>
+              <div className={`flex h-7 items-center justify-center rounded-md text-[10px] tabular ${hit ? 'bg-ok-bg text-ok-ink' : 'bg-panel-2 text-ink-3'}`}>{isRuns ? v : Math.round(v)}</div>
               <div className="mt-1 truncate text-center text-[10px] text-ink-3">{periodLabel(r.key).split(' ')[0]}</div>
             </div>
           )

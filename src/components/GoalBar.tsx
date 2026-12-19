@@ -17,11 +17,11 @@ export default function GoalBar({ p, compact = false }: { p: GoalProgress; compa
         </span>
       </div>
       <div className="relative h-2.5 overflow-hidden rounded-full bg-panel-2" role="progressbar" aria-valuenow={Math.round(p.pct)} aria-valuemin={0} aria-valuemax={100} aria-label={GOAL_LABEL[p.goal.type]}>
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, p.pct)}%`, background: done ? '#0aac23' : '#f26a1b' }} />
+        <div className="h-full rounded-full" style={{ width: `${Math.min(100, p.pct)}%`, background: done ? 'var(--color-good)' : 'var(--color-accent)' }} />
         {!done && p.elapsedPct < 100 && <div className="absolute top-0 h-full w-0.5 bg-ink-2/60" style={{ left: `${p.elapsedPct}%` }} title="Where you'd be at an even pace" />}
       </div>
       <div className="mt-1.5 flex items-center justify-between text-xs">
-        <span className={`flex items-center gap-1 ${done ? 'text-[#4ade80]' : 'text-ink-3'}`}>
+        <span className={`flex items-center gap-1 ${done ? 'text-ok-ink' : 'text-ink-3'}`}>
           {done && <CheckCircle2 size={13} aria-hidden />}
           {goalMessage(p)}
         </span>

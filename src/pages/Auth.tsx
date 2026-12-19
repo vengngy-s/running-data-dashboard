@@ -8,9 +8,9 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <svg viewBox="0 0 64 64" className="mb-4 h-12 w-12" aria-hidden>
-            <rect width="64" height="64" rx="14" fill="#182235" />
-            <path d="M14 44 L26 28 L34 36 L50 18" fill="none" stroke="#f26a1b" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="50" cy="18" r="4" fill="#f8fafc" />
+            <rect width="64" height="64" rx="14" className="fill-panel-2" />
+            <path d="M14 44 L26 28 L34 36 L50 18" fill="none" className="stroke-accent" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="50" cy="18" r="4" className="fill-ink" />
           </svg>
           <h1 className="text-xl font-semibold">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
@@ -32,7 +32,7 @@ function Field({ label, ...props }: { label: string } & React.InputHTMLAttribute
 
 function Msg({ tone, children }: { tone: 'error' | 'ok'; children: ReactNode }) {
   return (
-    <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-3 py-2 text-xs ${tone === 'error' ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-[#164d28] bg-[#0d2a17] text-[#4ade80]'}`}>
+    <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-3 py-2 text-xs ${tone === 'error' ? 'border-err-line bg-err-bg text-err-ink' : 'border-ok-line bg-ok-bg text-ok-ink'}`}>
       {children}
     </p>
   )

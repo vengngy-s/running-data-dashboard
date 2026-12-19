@@ -91,11 +91,11 @@ export default function Performance() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="text-xs text-ink-3">Activity types:</span>
         {presentTypes.map((t) => (
-          <button key={t} onClick={() => toggle(t)} aria-pressed={types.includes(t)} className={`rounded-full border px-3 py-1 text-xs ${types.includes(t) ? 'border-accent bg-accent-soft text-[#ffb07f]' : 'border-line text-ink-3 hover:text-ink'}`}>
+          <button key={t} onClick={() => toggle(t)} aria-pressed={types.includes(t)} className={`rounded-full border px-3 py-1 text-xs ${types.includes(t) ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-ink-3 hover:text-ink'}`}>
             {ACTIVITY_TYPE_LABEL[t]}
           </button>
         ))}
-        {types.some((t) => !RUNNING_TYPES.includes(t)) && <span className="text-xs text-[#fbbf24]">Non-running types included</span>}
+        {types.some((t) => !RUNNING_TYPES.includes(t)) && <span className="text-xs text-warn-ink">Non-running types included</span>}
       </div>
 
       {acts.length === 0 ? (
@@ -210,7 +210,7 @@ function Mini({ title, data, k, fmt, bar = false }: { title: string; data: Row[]
             <BarChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
               <XAxis dataKey="label" hide />
               <YAxis hide domain={[0, 'auto']} />
-              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} content={tip} />
+              <Tooltip cursor={{ fill: 'var(--color-hover)' }} content={tip} />
               <Bar dataKey={k} fill={COLORS.accent} radius={[3, 3, 0, 0]} maxBarSize={14} />
             </BarChart>
           ) : (
@@ -253,7 +253,7 @@ function ScatterBlock({ recent, older, x, xLabel, xFmt }: { recent: Pt[]; older:
           <ZAxis range={[36, 36]} />
           <Legend verticalAlign="top" align="right" height={24} wrapperStyle={{ fontSize: 12 }} />
           <Tooltip
-            cursor={{ strokeDasharray: '3 3', stroke: '#3a4866' }}
+            cursor={{ strokeDasharray: '3 3', stroke: COLORS.ink3 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null
               const p = payload[0].payload as Pt
@@ -276,7 +276,7 @@ function Hist({ data }: { data: { label: string; range: string; count: number }[
           <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={8} />
           <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={40} />
-          <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} content={({ active, payload }) => (active && payload?.length ? <TipBox title={payload[0].payload.range} rows={[{ label: 'Runs', value: String(payload[0].payload.count), color: COLORS.accent }]} /> : null)} />
+          <Tooltip cursor={{ fill: 'var(--color-hover)' }} content={({ active, payload }) => (active && payload?.length ? <TipBox title={payload[0].payload.range} rows={[{ label: 'Runs', value: String(payload[0].payload.count), color: COLORS.accent }]} /> : null)} />
           <Bar dataKey="count" fill={COLORS.accent} radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>

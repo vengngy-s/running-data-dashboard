@@ -95,7 +95,7 @@ export default function Profile() {
             <form className="flex flex-col gap-3" onSubmit={savePw}>
               <input className="input" type="password" autoComplete="new-password" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New password" />
               <input className="input" type="password" autoComplete="new-password" placeholder="Repeat new password" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-label="Repeat new password" />
-              {pwMsg && <p className={`text-xs ${pwMsg.ok ? 'text-[#4ade80]' : 'text-bad'}`} role="status">{pwMsg.text}</p>}
+              {pwMsg && <p className={`text-xs ${pwMsg.ok ? 'text-ok-ink' : 'text-bad'}`} role="status">{pwMsg.text}</p>}
               <button className="btn self-start" type="submit" disabled={!pw}>
                 <KeyRound size={15} /> Change password
               </button>

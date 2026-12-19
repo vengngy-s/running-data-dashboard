@@ -174,7 +174,7 @@ export default function ActivityDetail() {
                         <td className="w-1/3 px-2 py-1.5">
                           <div className="flex items-center gap-2">
                             <div className="h-2 flex-1 rounded-full bg-panel-2">
-                              <div className="h-full rounded-full" style={{ width: `${Math.max(8, Math.min(100, w))}%`, background: lp === fastLap ? COLORS.accent : '#7a3a15' }} />
+                              <div className="h-full rounded-full" style={{ width: `${Math.max(8, Math.min(100, w))}%`, background: lp === fastLap ? COLORS.accent : COLORS.lapOther }} />
                             </div>
                             <span className="w-12 text-right">{fmtPace(lp, false)}</span>
                           </div>
@@ -206,7 +206,7 @@ export default function ActivityDetail() {
                     <span className="flex items-center gap-2 tabular">
                       <span className="font-medium">{fmtDuration(b.seconds)}</span>
                       <span className="text-xs text-ink-3">{fmtPace(b.seconds / (meta.meters / 1000), false)}/km</span>
-                      {b.verified ? <ShieldCheck size={14} className="text-[#4ade80]" aria-label="Verified" /> : <span className="text-[11px] text-[#fbbf24]">est.</span>}
+                      {b.verified ? <ShieldCheck size={14} className="text-ok-ink" aria-label="Verified" /> : <span className="text-[11px] text-warn-ink">est.</span>}
                     </span>
                   </li>
                 )

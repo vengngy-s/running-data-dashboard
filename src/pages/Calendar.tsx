@@ -9,7 +9,7 @@ import { groupByDay, summarize } from '../lib/stats'
 import { ACTIVITY_TYPE_LABEL } from '../lib/types'
 
 // Sequential orange ramp for the dark surface: empty -> long run.
-const RAMP = ['#172133', '#4a2a17', '#7a3a15', '#b04e14', '#e2621a', '#ff8c42']
+const RAMP = [0, 1, 2, 3, 4, 5].map((i) => `var(--color-heat-${i})`)
 const STOPS = [0, 5, 10, 15, 21] // km thresholds
 function level(km: number) {
   if (km <= 0) return 0
@@ -126,14 +126,14 @@ export default function CalendarPage() {
                   key={k}
                   onClick={() => setSelected(k)}
                   className={`flex aspect-square flex-col items-start justify-between rounded-lg border p-1.5 text-left transition-colors sm:aspect-[1.25] sm:p-2 ${selected === k ? 'border-accent' : 'border-transparent hover:border-line'} ${inMonth ? '' : 'opacity-35'}`}
-                  style={{ background: lv ? RAMP[lv] : '#141d2e' }}
+                  style={{ background: lv ? RAMP[lv] : 'var(--color-heat-empty)' }}
                   aria-label={`${formatDayKey(k)}: ${list.length ? `${v.toFixed(1)} km, ${list.length} run${list.length > 1 ? 's' : ''}` : 'no run'}`}
                 >
-                  <span className={`text-[11px] tabular sm:text-xs ${k === today ? 'rounded bg-ink px-1 font-semibold text-bg' : lv >= 4 ? 'text-white' : 'text-ink-2'}`}>{Number(k.slice(8))}</span>
+                  <span className={`text-[11px] tabular sm:text-xs ${k === today ? 'rounded bg-ink px-1 font-semibold text-bg' : lv >= 3 ? 'text-white' : 'text-ink-2'}`}>{Number(k.slice(8))}</span>
                   {list.length > 0 && (
                     <span className="w-full">
-                      <span className="block text-[11px] font-semibold leading-tight tabular text-white sm:text-sm">{v.toFixed(1)}</span>
-                      <span className="hidden text-[10px] text-white/75 sm:block">
+                      <span className={`block text-[11px] font-semibold leading-tight tabular sm:text-sm ${lv >= 3 ? 'text-white' : 'text-ink'}`}>{v.toFixed(1)}</span>
+                      <span className={`hidden text-[10px] sm:block ${lv >= 3 ? 'text-white/75' : 'text-ink-2'}`}>
                         {list.length > 1 ? `${list.length} runs` : 'km'}
                       </span>
                     </span>
@@ -152,7 +152,7 @@ export default function CalendarPage() {
             <ul className="flex flex-col gap-2">
               {dayActs.map((a) => (
                 <li key={a.id}>
-                  <Link to={`/activities/${a.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-panel-2/60 p-3 hover:border-[#3a4866]">
+                  <Link to={`/activities/${a.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-panel-2/60 p-3 hover:border-line-strong">
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-accent">
                       <Footprints size={17} aria-hidden />
                     </div>

@@ -61,7 +61,7 @@ export default function Records() {
                     <Status e={p.current} />
                     {p.previous ? (
                       <span className="tabular text-ink-2">
-                        prev {fmtDuration(p.previous.seconds)} · <span className="text-[#4ade80]">−{fmtDuration(p.previous.seconds - p.current.seconds)}</span>
+                        prev {fmtDuration(p.previous.seconds)} · <span className="text-ok-ink">−{fmtDuration(p.previous.seconds - p.current.seconds)}</span>
                       </span>
                     ) : (
                       <span className="text-ink-3">first record</span>
@@ -106,7 +106,7 @@ export default function Records() {
                         </Link>
                       </td>
                       <td className="px-2 py-3 text-ink-2">{p.previous ? `${fmtDuration(p.previous.seconds)} · ${date(p.previous.activity.startTime)}` : '–'}</td>
-                      <td className="px-2 py-3">{p.previous ? <span className="text-[#4ade80]">−{fmtDuration(p.previous.seconds - p.current.seconds)}</span> : <span className="text-ink-3">first record</span>}</td>
+                      <td className="px-2 py-3">{p.previous ? <span className="text-ok-ink">−{fmtDuration(p.previous.seconds - p.current.seconds)}</span> : <span className="text-ink-3">first record</span>}</td>
                       <td className="px-4 py-3 sm:px-2">
                         <Status e={p.current} />
                       </td>
@@ -162,7 +162,7 @@ export default function Records() {
 
 function RecordTile({ icon, label, value, sub, to }: { icon: React.ReactNode; label: string; value: string; sub?: string; to?: string }) {
   const body = (
-    <div className="card h-full p-4 transition-colors hover:border-[#3a4866]">
+    <div className="card h-full p-4 transition-colors hover:border-line-strong">
       <div className="flex items-center justify-between text-ink-2">
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
         <span className="text-accent">{icon}</span>

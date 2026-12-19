@@ -6,7 +6,7 @@ import { buildInsights, type Insight } from '../lib/insights'
 
 export function InsightRow({ i }: { i: Insight }) {
   const Icon = i.tone === 'record' ? Medal : i.tone === 'positive' ? TrendingUp : i.tone === 'negative' ? TrendingDown : Info
-  const color = i.tone === 'record' ? 'text-accent bg-accent-soft' : i.tone === 'positive' ? 'text-[#4ade80] bg-[#0d2a17]' : i.tone === 'negative' ? 'text-bad bg-[#2a1515]' : 'text-series-2 bg-[#10223a]'
+  const color = i.tone === 'record' ? 'text-accent bg-accent-soft' : i.tone === 'positive' ? 'text-ok-ink bg-ok-bg' : i.tone === 'negative' ? 'text-bad bg-err-bg' : 'text-series-2 bg-info-bg'
   return (
     <div className="flex gap-3 rounded-xl border border-line bg-panel-2/50 p-3">
       <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${color}`}>

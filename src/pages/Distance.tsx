@@ -127,7 +127,7 @@ export default function Distance() {
                   <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={12} />
                   <YAxis tickLine={false} axisLine={false} width={44} allowDecimals={metric !== 'runs'} />
                   <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                    cursor={{ fill: 'var(--color-hover)' }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null
                       const r = payload[0].payload as PeriodRow & { label: string }

@@ -7,7 +7,7 @@ export default function InstallCard() {
   return (
     <Card title="Install on your phone" subtitle="Opens full-screen from your home screen, like a normal app">
       {installed ? (
-        <p className="flex items-center gap-2 text-sm text-[#4ade80]">
+        <p className="flex items-center gap-2 text-sm text-ok-ink">
           <CheckCircle2 size={16} aria-hidden /> You're using the installed app.
         </p>
       ) : canPrompt ? (

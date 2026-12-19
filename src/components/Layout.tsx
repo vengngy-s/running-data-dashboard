@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import { useAppData } from '../data/store'
 import { useInstall } from '../lib/install'
+import { useTheme } from '../lib/theme'
+import ThemeMenu from './ThemeMenu'
 import { Loading } from './ui'
 
 const NAV = [
@@ -38,9 +40,9 @@ function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden>
-        <rect width="64" height="64" rx="14" fill="#182235" />
-        <path d="M14 44 L26 28 L34 36 L50 18" fill="none" stroke="#f26a1b" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="50" cy="18" r="4" fill="#f8fafc" />
+        <rect width="64" height="64" rx="14" className="fill-panel-2" />
+        <path d="M14 44 L26 28 L34 36 L50 18" fill="none" className="stroke-accent" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="50" cy="18" r="4" className="fill-ink" />
       </svg>
       <div className="leading-tight">
         <div className="text-sm font-semibold">Vengngy Running Data</div>
@@ -77,13 +79,14 @@ export default function Layout() {
   const { ready, isSample, sync, mode, profile, loadError, reload } = useAppData()
   const [moreOpen, setMoreOpen] = useState(false)
   const inst = useInstall()
+  const { theme } = useTheme()
   const loc = useLocation()
   const current = NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))
 
   return (
     <div className="flex min-h-full">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-[#0d1524] px-3 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-nav px-3 py-5 lg:flex">
         <div className="px-2">
           <Logo />
         </div>
@@ -94,7 +97,7 @@ export default function Layout() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent-soft font-medium text-[#ffb07f]' : 'text-ink-2 hover:bg-panel hover:text-ink'}`
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent-soft font-medium text-accent-ink' : 'text-ink-2 hover:bg-panel hover:text-ink'}`
               }
             >
               <n.icon size={17} aria-hidden />
@@ -109,7 +112,7 @@ export default function Layout() {
         )}
         <div className={`${!inst.installed && inst.canPrompt ? '' : 'mt-auto '}rounded-xl border border-line bg-panel p-3 text-xs text-ink-2`}>
           <div className="mb-1 flex items-center gap-1.5 font-medium text-ink">
-            <span className={`h-2 w-2 rounded-full ${isSample ? 'bg-[#fbbf24]' : 'bg-good'}`} />
+            <span className={`h-2 w-2 rounded-full ${isSample ? 'bg-warn-ink' : 'bg-good'}`} />
             {isSample ? 'Sample data' : 'Your data'}
           </div>
           {isSample
@@ -133,13 +136,14 @@ export default function Layout() {
           </div>
           <div className="hidden text-sm text-ink-2 lg:block">{current?.label}</div>
           <div className="flex items-center gap-2">
-            {isSample && <span className="hidden rounded-md border border-[#4d3d14] bg-[#2d2410] px-2 py-1 text-[11px] font-medium text-[#fbbf24] sm:inline">Sample data</span>}
+            {isSample && <span className="hidden rounded-md border border-warn-line bg-warn-bg px-2 py-1 text-[11px] font-medium text-warn-ink sm:inline">Sample data</span>}
+            <ThemeMenu />
             <SyncButton />
           </div>
         </header>
 
         {loadError && (
-          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-[#5a2020] bg-[#2a1212] px-3 py-2 text-xs text-[#fca5a5] sm:mx-6" role="alert">
+          <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-err-line bg-err-bg px-3 py-2 text-xs text-err-ink sm:mx-6" role="alert">
             <span>Couldn't load your data: {loadError}</span>
             <button className="btn px-2 py-1 text-xs" onClick={reload}>
               Retry
@@ -147,7 +151,7 @@ export default function Layout() {
           </div>
         )}
         {sync.message && (sync.status !== 'idle' || /failed/i.test(sync.message)) && (
-          <div className={`mx-4 mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' || /failed/i.test(sync.message) ? 'border-[#5a2020] bg-[#2a1212] text-[#fca5a5]' : 'border-line bg-panel text-ink-2'}`} role="status">
+          <div className={`mx-4 mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs sm:mx-6 ${sync.status === 'error' || /failed/i.test(sync.message) ? 'border-err-line bg-err-bg text-err-ink' : 'border-line bg-panel text-ink-2'}`} role="status">
             {sync.status === 'syncing' && <RefreshCw size={13} className="shrink-0 animate-spin" aria-hidden />}
             {sync.message}
           </div>
@@ -155,7 +159,7 @@ export default function Layout() {
 
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-10">{ready ? (
             <Suspense fallback={<Loading />}>
-              <Outlet />
+              <Outlet key={theme} />
             </Suspense>
           ) : (
             <Loading />
@@ -163,7 +167,7 @@ export default function Layout() {
       </div>
 
       {/* Mobile bottom nav */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[#0d1524]/95 backdrop-blur lg:hidden" aria-label="Main">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-nav/95 backdrop-blur lg:hidden" aria-label="Main">
         <div className="grid grid-cols-5">
           {NAV.filter((n) => MOBILE_MAIN.includes(n.to)).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[11px] ${isActive ? 'text-accent' : 'text-ink-3'}`}>
@@ -181,7 +185,7 @@ export default function Layout() {
         <div className="fixed inset-0 z-20 bg-black/50 lg:hidden" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-x-3 bottom-20 rounded-2xl border border-line bg-panel p-2" onClick={(e) => e.stopPropagation()}>
             {NAV.filter((n) => !MOBILE_MAIN.includes(n.to)).map((n) => (
-              <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${isActive ? 'bg-accent-soft text-[#ffb07f]' : 'text-ink'}`}>
+              <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-4 py-3 text-sm ${isActive ? 'bg-accent-soft text-accent-ink' : 'text-ink'}`}>
                 <n.icon size={18} aria-hidden />
                 {n.label}
               </NavLink>
