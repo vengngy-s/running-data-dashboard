@@ -1,9 +1,31 @@
 import { useEffect, useState } from 'react'
 import { Download, Loader2, Share2, X } from 'lucide-react'
-import { canvasToBlob, downloadBlob, renderShareImage, shareOrDownload, type ShareImageInput } from '../lib/shareImage'
+import { availableTemplates, canvasToBlob, downloadBlob, renderShareImage, shareOrDownload, TEMPLATES, type ShareImageInput, type ShareTemplate } from '../lib/shareImage'
+
+const LS_TEMPLATE = 'rdd.shareTemplate'
 
 /** Preview of the transparent story image, with Save and Share. */
-export default function ShareImageDialog({ input, fileName, onClose }: { input: ShareImageInput; fileName: string; onClose: () => void }) {
+export default function ShareImageDialog({ input, fileName, onClose, initialTemplate }: { input: ShareImageInput; fileName: string; onClose: () => void; initialTemplate?: ShareTemplate }) {
+  const available = availableTemplates(input)
+  const [template, setTemplate] = useState<ShareTemplate>(() => {
+    if (initialTemplate && available.includes(initialTemplate)) return initialTemplate
+    let saved: string | null = null
+    try {
+      saved = localStorage.getItem(LS_TEMPLATE)
+    } catch {
+      /* ignore */
+    }
+    return saved && available.includes(saved as ShareTemplate) ? (saved as ShareTemplate) : 'classic'
+  })
+  const choose = (t: ShareTemplate) => {
+    setTemplate(t)
+    if (t !== 'pr')
+      try {
+        localStorage.setItem(LS_TEMPLATE, t)
+      } catch {
+        /* ignore */
+      }
+  }
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -13,7 +35,9 @@ export default function ShareImageDialog({ input, fileName, onClose }: { input: 
   useEffect(() => {
     let live = true
     let made: string | null = null
-    renderShareImage(input)
+    setUrl(null)
+    setBlob(null)
+    renderShareImage(input, template)
       .then(canvasToBlob)
       .then((b) => {
         if (!live) return
@@ -26,7 +50,7 @@ export default function ShareImageDialog({ input, fileName, onClose }: { input: 
       live = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [input])
+  }, [input, template])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -46,6 +70,20 @@ export default function ShareImageDialog({ input, fileName, onClose }: { input: 
             <X size={16} />
           </button>
         </div>
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Template">
+          {TEMPLATES.filter((t) => available.includes(t.id)).map((t) => (
+            <button
+              key={t.id}
+              role="radio"
+              aria-checked={template === t.id}
+              onClick={() => choose(t.id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${template === t.id ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line text-ink-2 hover:text-ink'}`}
+            >
+              {t.id === 'pr' ? '🏆 ' : ''}
+              {t.label}
+            </button>
+          ))}
+        </div>
         {/* Checkerboard shows which parts are transparent */}
         <div
           className="flex min-h-0 items-center justify-center overflow-hidden rounded-xl"
@@ -62,7 +100,7 @@ export default function ShareImageDialog({ input, fileName, onClose }: { input: 
           )}
         </div>
         <div className="flex gap-2">
-          <button className="btn flex-1 justify-center" disabled={!blob} onClick={() => blob && downloadBlob(blob, fileName)}>
+          <button className="btn flex-1 justify-center" disabled={!blob} onClick={() => blob && downloadBlob(blob, fileName.replace(/\.png$/, `-${template}.png`))}>
             <Download size={15} /> Save PNG
           </button>
           {canShare && (
@@ -71,7 +109,7 @@ export default function ShareImageDialog({ input, fileName, onClose }: { input: 
               disabled={!blob}
               onClick={async () => {
                 if (!blob) return
-                const r = await shareOrDownload(blob, fileName, input.activity.name)
+                const r = await shareOrDownload(blob, fileName.replace(/\.png$/, `-${template}.png`), input.activity.name)
                 setNote(r === 'downloaded' ? "Sharing isn't available here, so the PNG was downloaded." : null)
               }}
             >

@@ -11,7 +11,7 @@ import { buildSampleDataset, type SampleDataset } from './sample'
 import { useAuth } from './auth'
 import * as db from './db'
 import { supabase } from '../lib/supabase'
-import { filterByTypes } from '../lib/stats'
+import { computePRs, filterByTypes } from '../lib/stats'
 import { RUNNING_TYPES, type Activity, type Goal, type GoalType, type Settings, type StreamPoint } from '../lib/types'
 
 export interface SyncInfo {
@@ -26,6 +26,13 @@ export interface GarminStatus {
   historyDone: boolean
   totalImported: number
   lastSuccessAt: string | null
+}
+
+/** A personal record set by an activity that the last sync imported. */
+export interface NewPr {
+  activityId: string
+  label: string
+  seconds: number
 }
 
 export interface Profile {
@@ -51,6 +58,8 @@ interface AppData {
   getActivity: (id: string) => Activity | undefined
   sync: SyncInfo
   garmin: GarminStatus | null
+  newPrs: NewPr[]
+  dismissNewPrs: () => void
   runSync: (opts?: { auto?: boolean }) => Promise<void>
   reload: () => void
 }
@@ -121,6 +130,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
   const [nonce, setNonce] = useState(0)
   const [garmin, setGarmin] = useState<GarminStatus | null>(null)
+  const [newPrs, setNewPrs] = useState<NewPr[]>([])
+  // Activity ids that existed before a sync imported something; used to spot new PRs.
+  const idsBeforeSync = useRef<Set<string> | null>(null)
+  const activitiesRef = useRef<Activity[]>([])
+  activitiesRef.current = activities
 
   useEffect(() => {
     let live = true
@@ -242,6 +256,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Cloud: call the Edge Function batch by batch until the import is complete.
     // An automatic sync (on opening the site) stays quiet unless it finds something.
     setSync((s) => ({ ...s, status: 'syncing', message: opts.auto ? null : 'Connecting to Garmin…' }))
+    const before = new Set(activitiesRef.current.map((a) => a.id))
     let imported = 0
     let skippedFiles = 0
     try {
@@ -262,7 +277,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             : 'Everything is up to date.',
         importedCount: imported,
       })
-      if (imported) setNonce((n) => n + 1) // reload activities
+      if (imported) {
+        idsBeforeSync.current = before
+        setNonce((n) => n + 1) // reload activities
+      }
       else db.fetchSyncState(supabase!).then((st) => st && setGarmin({ connected: true, historyDone: st.backfill_done, totalImported: st.total_imported, lastSuccessAt: st.last_success_at }))
     } catch (e) {
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
@@ -307,6 +325,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [cloud, loaded, loadError, runSync, AUTO_SYNC_EVERY_MS])
 
+  // After a sync that imported activities: did any of them set a new personal record?
+  useEffect(() => {
+    const before = idsBeforeSync.current
+    if (!loaded || !before || !cloud) return
+    idsBeforeSync.current = null
+    const fresh = new Set(activities.filter((a) => !before.has(a.id)).map((a) => a.id))
+    if (!fresh.size) return
+    const found: NewPr[] = []
+    for (const pr of computePRs(filterByTypes(activities, settings.includedTypes))) {
+      for (const h of pr.history) if (h.verified && fresh.has(h.activity.id)) found.push({ activityId: h.activity.id, label: pr.label, seconds: h.seconds })
+    }
+    if (found.length) setNewPrs(found)
+  }, [loaded, cloud, activities, settings.includedTypes])
+
   const isSample = !!sample
   const allActivities = sample ? sample.activities : activities
   const runs = useMemo(() => filterByTypes(allActivities, settings.includedTypes), [allActivities, settings.includedTypes])
@@ -341,6 +373,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     getActivity: (id) => byId.get(id),
     sync,
     garmin,
+    newPrs,
+    dismissNewPrs: () => setNewPrs([]),
     runSync,
     reload: () => setNonce((n) => n + 1),
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ArrowLeft, ImageDown, Clock, Flame, Footprints, Gauge, HeartPulse, Mountain, Route, ShieldCheck, Zap } from 'lucide-react'
 import { useAppData } from '../data/store'
@@ -43,21 +43,26 @@ export default function ActivityDetail() {
   }, [id, getStream])
 
   const rows = useMemo(() => (points ? chartRows(points) : []), [points])
-  const [sharing, setSharing] = useState(false)
+  const [search, setSearch] = useSearchParams()
+  const [sharing, setSharing] = useState<false | 'default' | 'pr'>(search.get('share') === 'pr' ? 'pr' : false)
   const prs = useMemo(() => computePRs(runs), [runs])
 
   const shareInput = useMemo<ShareImageInput | null>(() => {
     if (!a) return null
     const lp = localParts(a.startTime, tz)
     const day = new Date(Date.UTC(lp.y, lp.m - 1, lp.d)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-    // Personal records this run currently holds: show the longest one.
-    const held = prs.filter((p) => p.current?.activity.id === a.id && p.current.verified)
-    const best = held[held.length - 1]
+    // Did this run set a new personal record when it happened? Use the longest one.
+    const set = prs
+      .map((p) => {
+        const i = p.history.findIndex((h) => h.activity.id === a.id && h.verified)
+        return i < 0 ? null : { label: p.label, seconds: p.history[i].seconds, improvement: i > 0 ? p.history[i - 1].seconds - p.history[i].seconds : null }
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
     return {
       activity: a,
       points: points ?? null,
       dateLine: `${day} · ${String(lp.hh).padStart(2, '0')}:${String(lp.mm).padStart(2, '0')}`,
-      prLine: best ? `${best.previous ? 'New ' : ''}${best.label} best: ${fmtDuration(best.current!.seconds)}` : null,
+      pr: set.length ? set[set.length - 1] : null,
     }
   }, [a, points, prs, tz])
 
@@ -83,7 +88,7 @@ export default function ActivityDetail() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn btn-primary" onClick={() => setSharing(true)} disabled={points === undefined}>
+          <button className="btn btn-primary" onClick={() => setSharing('default')} disabled={points === undefined}>
             <ImageDown size={15} aria-hidden /> Share image
           </button>
           <Badge>Source: {a.source === 'sample' ? 'Sample' : a.source.toUpperCase()}</Badge>
@@ -165,8 +170,16 @@ export default function ActivityDetail() {
         </>
       )}
 
-      {sharing && shareInput && (
-        <ShareImageDialog input={shareInput} fileName={`${a.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'run'}-${dayKey(a.startTime, tz)}.png`} onClose={() => setSharing(false)} />
+      {sharing && shareInput && points !== undefined && (
+        <ShareImageDialog
+          initialTemplate={sharing === 'pr' ? 'pr' : undefined}
+          input={shareInput}
+          fileName={`${a.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'run'}-${dayKey(a.startTime, tz)}.png`}
+          onClose={() => {
+            setSharing(false)
+            if (search.get('share')) setSearch({}, { replace: true })
+          }}
+        />
       )}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">

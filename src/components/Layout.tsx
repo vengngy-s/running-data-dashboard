@@ -1,5 +1,5 @@
 import { Suspense, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Activity as ActivityIcon,
   BarChart3,
@@ -76,7 +76,7 @@ function SyncButton({ compact = false }: { compact?: boolean }) {
 }
 
 export default function Layout() {
-  const { ready, isSample, sync, mode, profile, loadError, reload } = useAppData()
+  const { ready, isSample, sync, mode, profile, loadError, reload, newPrs, dismissNewPrs } = useAppData()
   const [moreOpen, setMoreOpen] = useState(false)
   const inst = useInstall()
   const { theme } = useTheme()
@@ -142,6 +142,19 @@ export default function Layout() {
           </div>
         </header>
 
+        {newPrs.length > 0 && (
+          <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-accent-line bg-accent-soft px-3 py-2 text-sm text-accent-ink sm:mx-6" role="status">
+            <span className="font-medium">
+              🏆 New {newPrs[newPrs.length - 1].label} PR{newPrs.length > 1 ? ` and ${newPrs.length - 1} more` : ''}!
+            </span>
+            <Link to={`/activities/${newPrs[newPrs.length - 1].activityId}?share=pr`} onClick={dismissNewPrs} className="btn btn-primary px-3 py-1 text-xs">
+              Share it
+            </Link>
+            <button onClick={dismissNewPrs} className="ml-auto text-xs underline">
+              Dismiss
+            </button>
+          </div>
+        )}
         {loadError && (
           <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border border-err-line bg-err-bg px-3 py-2 text-xs text-err-ink sm:mx-6" role="alert">
             <span>Couldn't load your data: {loadError}</span>
