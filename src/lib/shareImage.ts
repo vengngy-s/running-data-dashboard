@@ -214,7 +214,14 @@ function longTime(sec: number) {
 }
 
 function splitPaces(a: Activity) {
-  return a.laps.filter((l) => l.distanceMeters >= 500 && l.durationSeconds > 0).map((l) => l.durationSeconds / (l.distanceMeters / 1000))
+  return splitRows(a).map((r) => r.pace)
+}
+
+/** Pace and average heart rate for each lap (laps shorter than 500 m are left out). */
+function splitRows(a: Activity) {
+  return a.laps
+    .filter((l) => l.distanceMeters >= 500 && l.durationSeconds > 0)
+    .map((l) => ({ pace: l.durationSeconds / (l.distanceMeters / 1000), hr: l.avgHeartRate }))
 }
 
 function header(ctx: Ctx, input: ShareImageInput, sub?: string) {
@@ -292,43 +299,57 @@ function splits(ctx: Ctx, input: ShareImageInput) {
   const a = input.activity
   const n = numbers(a)
   header(ctx, input, 'km splits')
-  const paces = splitPaces(a)
+  const rows = splitRows(a)
+  const paces = rows.map((r) => r.pace)
+  const withHr = rows.some((r) => r.hr != null)
   const fast = Math.min(...paces)
   const slow = Math.max(...paces)
-  const top = 420
-  const bottom = 1560
-  const row = Math.min(76, (bottom - top) / paces.length)
+  const top = 450
+  const bottom = 1580
+  const row = Math.min(76, (bottom - top) / rows.length)
   const barH = Math.max(8, Math.min(34, row * 0.55))
   const fontSize = Math.max(16, Math.min(30, row * 0.5))
-  const startY = top + (bottom - top - row * paces.length) / 2
+  const startY = top + (bottom - top - row * rows.length) / 2
+  // columns: km | bar | pace | heart rate
+  const hrW = withHr ? 150 : 0
   const barX = L + 70
-  const barW = W - 70 - 130
-  paces.forEach((p, i) => {
+  const barW = W - 70 - 120 - hrW
+  const paceX = barX + barW + 20
+  const hrX = SHARE_W - L
+  shadow(ctx, true)
+  const headY = startY - Math.max(18, row * 0.35)
+  text(ctx, 'KM', L + 50, headY, { size: 20, align: 'right', color: 'rgba(255,255,255,0.85)', spacing: 2 })
+  text(ctx, 'PACE', paceX, headY, { size: 20, color: 'rgba(255,255,255,0.85)', spacing: 2 })
+  if (withHr) text(ctx, 'HR', hrX, headY, { size: 20, align: 'right', color: 'rgba(255,255,255,0.85)', spacing: 2 })
+  rows.forEach((r, i) => {
     const cy = startY + i * row + row / 2
+    const base = cy + fontSize * 0.36
     shadow(ctx, true)
-    text(ctx, String(i + 1), L + 50, cy + fontSize * 0.36, { size: fontSize, align: 'right' })
-    text(ctx, fmtPace(p, false), barX + barW + 20, cy + fontSize * 0.36, { size: fontSize })
+    text(ctx, String(i + 1), L + 50, base, { size: fontSize, align: 'right' })
+    text(ctx, fmtPace(r.pace, false), paceX, base, { size: fontSize })
+    if (withHr) text(ctx, r.hr != null ? `♥ ${Math.round(r.hr)}` : '–', hrX, base, { size: fontSize, align: 'right' })
     shadow(ctx, false)
     roundRect(ctx, barX, cy - barH / 2, barW, barH, barH / 2)
     ctx.fillStyle = 'rgba(255,255,255,0.2)'
     ctx.fill()
-    const share = slow > fast ? 0.45 + 0.55 * ((slow - p) / (slow - fast)) : 1
+    const share = slow > fast ? 0.45 + 0.55 * ((slow - r.pace) / (slow - fast)) : 1
     shadow(ctx, true)
     roundRect(ctx, barX, cy - barH / 2, barW * share, barH, barH / 2)
-    ctx.fillStyle = p === fast ? ORANGE : 'rgba(255,255,255,0.92)'
+    ctx.fillStyle = r.pace === fast ? ORANGE : 'rgba(255,255,255,0.92)'
     ctx.fill()
   })
   const cols: [string, string, string][] = [
     ['DISTANCE', n.km, 'km'],
     ['AVG PACE', n.pace, '/km'],
-    ['TIME', n.time, ''],
+    withHr && a.avgHeartRate ? ['AVG HR', String(a.avgHeartRate), 'bpm'] : ['TIME', n.time, ''],
   ]
   shadow(ctx, true)
   cols.forEach(([label, value, unit], i) => {
     const x = L + i * (W / 3)
-    text(ctx, label, x, 1690, { size: 22, color: 'rgba(255,255,255,0.85)', spacing: 3 })
-    valueUnit(ctx, value, unit, x, 1770, 68)
+    text(ctx, label, x, 1700, { size: 22, color: 'rgba(255,255,255,0.85)', spacing: 3 })
+    valueUnit(ctx, value, unit, x, 1780, 68)
   })
+  if (withHr && a.avgHeartRate) text(ctx, `Time ${n.time}`, L, 1840, { weight: 600, size: 30, color: 'rgba(255,255,255,0.9)' })
 }
 
 function stacked(ctx: Ctx, input: ShareImageInput) {
