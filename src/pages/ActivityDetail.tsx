@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowLeft, Clock, Flame, Footprints, Gauge, HeartPulse, Mountain, Route, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeft, ImageDown, Clock, Flame, Footprints, Gauge, HeartPulse, Mountain, Route, ShieldCheck, Zap } from 'lucide-react'
 import { useAppData } from '../data/store'
 import { Badge, Card, COLORS, Empty, StatCard, TipBox } from '../components/ui'
 import RouteMap from '../components/RouteMap'
@@ -9,6 +9,8 @@ import { dayKey, formatDayKey, localParts } from '../lib/dates'
 import { fmtDuration, fmtKm, fmtNum, fmtPace, speedKmh } from '../lib/format'
 import { ACTIVITY_TYPE_LABEL, PR_DISTANCES, type StreamPoint } from '../lib/types'
 import { computePRs } from '../lib/stats'
+import ShareImageDialog from '../components/ShareImageDialog'
+import type { ShareImageInput } from '../lib/shareImage'
 
 /** Pace over a rolling ~30 s window so GPS jitter doesn't make the line unreadable. */
 function chartRows(points: StreamPoint[]) {
@@ -41,7 +43,23 @@ export default function ActivityDetail() {
   }, [id, getStream])
 
   const rows = useMemo(() => (points ? chartRows(points) : []), [points])
+  const [sharing, setSharing] = useState(false)
   const prs = useMemo(() => computePRs(runs), [runs])
+
+  const shareInput = useMemo<ShareImageInput | null>(() => {
+    if (!a) return null
+    const lp = localParts(a.startTime, tz)
+    const day = new Date(Date.UTC(lp.y, lp.m - 1, lp.d)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    // Personal records this run currently holds: show the longest one.
+    const held = prs.filter((p) => p.current?.activity.id === a.id && p.current.verified)
+    const best = held[held.length - 1]
+    return {
+      activity: a,
+      points: points ?? null,
+      dateLine: `${day} · ${String(lp.hh).padStart(2, '0')}:${String(lp.mm).padStart(2, '0')}`,
+      prLine: best ? `${best.previous ? 'New ' : ''}${best.label} best: ${fmtDuration(best.current!.seconds)}` : null,
+    }
+  }, [a, points, prs, tz])
 
   if (!a) return <Empty>Activity not found.</Empty>
   const p = localParts(a.startTime, tz)
@@ -64,7 +82,10 @@ export default function ActivityDetail() {
             {formatDayKey(dayKey(a.startTime, tz))} at {String(p.hh).padStart(2, '0')}:{String(p.mm).padStart(2, '0')} · {ACTIVITY_TYPE_LABEL[a.type]}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="btn btn-primary" onClick={() => setSharing(true)} disabled={points === undefined}>
+            <ImageDown size={15} aria-hidden /> Share image
+          </button>
           <Badge>Source: {a.source === 'sample' ? 'Sample' : a.source.toUpperCase()}</Badge>
           {!a.hasStream && <Badge tone="warn">Summary only</Badge>}
         </div>
@@ -142,6 +163,10 @@ export default function ActivityDetail() {
             </div>
           )}
         </>
+      )}
+
+      {sharing && shareInput && (
+        <ShareImageDialog input={shareInput} fileName={`${a.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'run'}-${dayKey(a.startTime, tz)}.png`} onClose={() => setSharing(false)} />
       )}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
