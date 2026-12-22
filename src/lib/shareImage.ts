@@ -338,18 +338,21 @@ function splits(ctx: Ctx, input: ShareImageInput) {
     ctx.fillStyle = r.pace === fast ? ORANGE : 'rgba(255,255,255,0.92)'
     ctx.fill()
   })
+  const hasHr = withHr && a.avgHeartRate != null
   const cols: [string, string, string][] = [
     ['DISTANCE', n.km, 'km'],
     ['AVG PACE', n.pace, '/km'],
-    withHr && a.avgHeartRate ? ['AVG HR', String(a.avgHeartRate), 'bpm'] : ['TIME', n.time, ''],
+    ['TIME', n.time, ''],
+    ...(hasHr ? [['AVG HR', String(a.avgHeartRate), 'bpm'] as [string, string, string]] : []),
   ]
+  const colW = W / cols.length
+  const valueSize = cols.length === 4 ? 50 : 68
   shadow(ctx, true)
   cols.forEach(([label, value, unit], i) => {
-    const x = L + i * (W / 3)
-    text(ctx, label, x, 1700, { size: 22, color: 'rgba(255,255,255,0.85)', spacing: 3 })
-    valueUnit(ctx, value, unit, x, 1780, 68)
+    const x = L + i * colW
+    text(ctx, label, x, 1720, { size: 22, color: 'rgba(255,255,255,0.85)', spacing: 3 })
+    valueUnit(ctx, value, unit, x, 1800, valueSize)
   })
-  if (withHr && a.avgHeartRate) text(ctx, `Time ${n.time}`, L, 1840, { weight: 600, size: 30, color: 'rgba(255,255,255,0.9)' })
 }
 
 function stacked(ctx: Ctx, input: ShareImageInput) {
