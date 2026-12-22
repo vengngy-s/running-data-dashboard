@@ -132,4 +132,6 @@ body {
 .recharts-tooltip-cursor { fill: var(--color-hover); }
 
 .leaflet-container { background: var(--color-panel-2); border-radius: 12px; }
+/* Dark map: invert the light OpenStreetMap tiles and turn the colours back. */
+:root:not([data-theme="light"]) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }

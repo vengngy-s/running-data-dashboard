@@ -152,4 +152,4 @@ Row Level Security is on for every table: `user_id = auth.uid()` **and** the use
 
 ## Map tiles
 
-Route maps use the CARTO dark basemap with OpenStreetMap data (free, attribution shown).
+Route maps use OpenStreetMap tiles (free, no API key, attribution shown). In dark mode the tiles are darkened with a CSS filter.
