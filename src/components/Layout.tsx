@@ -36,7 +36,7 @@ const NAV = [
 
 const MOBILE_MAIN = ['/', '/distance', '/records', '/activities']
 
-function Logo() {
+export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden>

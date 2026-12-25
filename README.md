@@ -74,6 +74,17 @@ The sync runs in a Supabase Edge Function (`supabase/functions/rdd-garmin-sync`)
 
 Redeploy the function (step 3) whenever `supabase/functions/` changes. Function logs: Supabase → Edge Functions → rdd-garmin-sync → Logs.
 
+## Share links (one-time setup)
+
+Each activity has a **Copy link** button. It makes a view-only link
+(`…/share/<random code>`) that anyone can open without signing in. Viewers see
+that one activity only: stats, map, charts, laps, best efforts and share images.
+They can't see your other activities, profile, goals or settings.
+
+To turn it on, run `supabase/migrations/003_activity_share_links.sql` once in
+Supabase → SQL Editor. **Stop sharing** on the activity page deletes the link
+at once; pressing Copy link again later makes a new one.
+
 ## Deploy to GitHub Pages
 
 1. Push this project to a GitHub repository, for example `running-data-dashboard`.

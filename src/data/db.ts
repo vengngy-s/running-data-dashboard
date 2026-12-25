@@ -219,3 +219,65 @@ export async function callGarminSync(sb: SupabaseClient): Promise<SyncCallResult
   }
   throw new Error(`${last?.message ?? 'Sync failed.'} (tried regions: ${order.join(', ')})`)
 }
+
+// ---------- View-only share links (one per activity) ----------
+
+const SHARE_SETUP_HINT = 'Sharing is not set up yet: run supabase/migrations/003_activity_share_links.sql in Supabase → SQL Editor.'
+
+function shareError(e: { code?: string; message?: string }) {
+  // 42P01 = table missing, PGRST202/PGRST205 = function/table not in the API schema cache
+  if (e.code === '42P01' || e.code === 'PGRST202' || e.code === 'PGRST205' || /rdd_activity_shares|rdd_shared_activity/.test(e.message ?? '')) return new Error(SHARE_SETUP_HINT)
+  return new Error(e.message ?? 'Something went wrong.')
+}
+
+export async function fetchShareToken(sb: SupabaseClient, activityId: string): Promise<string | null> {
+  const { data, error } = await sb.from('rdd_activity_shares').select('token').eq('activity_id', activityId).maybeSingle()
+  if (error) throw shareError(error)
+  return (data as { token: string } | null)?.token ?? null
+}
+
+export async function createShare(sb: SupabaseClient, activityId: string): Promise<string> {
+  const { data, error } = await sb.from('rdd_activity_shares').insert({ activity_id: activityId }).select('token').single()
+  if (error) {
+    if (error.code === '23505') {
+      const existing = await fetchShareToken(sb, activityId) // already shared, e.g. from another device
+      if (existing) return existing
+    }
+    throw shareError(error)
+  }
+  return (data as { token: string }).token
+}
+
+export async function deleteShare(sb: SupabaseClient, activityId: string) {
+  const { error } = await sb.from('rdd_activity_shares').delete().eq('activity_id', activityId)
+  if (error) throw shareError(error)
+}
+
+export interface SharedActivity {
+  activity: Activity
+  points: StreamPoint[] | null
+  athlete: string | null
+  timezone: string
+  prsSet: { key: PrDistanceKey; seconds: number; previous: number | null; current: boolean }[]
+}
+
+/** What a viewer with the link gets. null = the link is wrong or sharing was turned off. */
+export async function fetchSharedActivity(sb: SupabaseClient, token: string): Promise<SharedActivity | null> {
+  const { data, error } = await sb.rpc('rdd_shared_activity', { p_token: token })
+  if (error) throw shareError(error)
+  if (!data) return null
+  const d = data as {
+    activity: ActivityRow
+    points: StoredPoints | null
+    athlete: string | null
+    timezone: string
+    prs_set: { distance_key: PrDistanceKey; seconds: number | string; previous: number | string | null; current: boolean }[]
+  }
+  return {
+    activity: rowToActivity(d.activity),
+    points: d.points ? pointsToStream(d.points) : null,
+    athlete: d.athlete,
+    timezone: d.timezone,
+    prsSet: (d.prs_set ?? []).map((p) => ({ key: p.distance_key, seconds: Number(p.seconds), previous: num(p.previous), current: p.current })),
+  }
+}

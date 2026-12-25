@@ -1,4 +1,4 @@
-import { lazy, useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import { Loading, RangeProvider } from './components/ui'
@@ -17,6 +17,7 @@ const Goals = lazy(() => import('./pages/Goals'))
 const Insights = lazy(() => import('./pages/Insights'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
 const Profile = lazy(() => import('./pages/Profile'))
+const SharedActivity = lazy(() => import('./pages/SharedActivity'))
 
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -64,7 +65,18 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter basename={basename}>
-        <Gate />
+        <Routes>
+          {/* View-only share links work without signing in. */}
+          <Route
+            path="share/:token"
+            element={
+              <Suspense fallback={<Loading />}>
+                <SharedActivity />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<Gate />} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   )
